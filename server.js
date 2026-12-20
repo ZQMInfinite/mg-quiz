@@ -51,12 +51,12 @@ async function userOf(req) {
   if (!h.startsWith('Bearer ')) return null;
   const token = h.slice(7).trim();
   if (!token) return null;
-  const r = await db.query('SELECT user_id FROM auth_tokens WHERE token = $1', [token]);
+  const r = await db.query('SELECT user_id FROM mg_quiz.auth_tokens WHERE token = $1', [token]);
   return r.rows.length ? r.rows[0].user_id : null;
 }
 
 async function loadProgress(userId) {
-  const r = await db.query('SELECT data FROM progress WHERE user_id = $1', [userId]);
+  const r = await db.query('SELECT data FROM mg_quiz.progress WHERE user_id = $1', [userId]);
   return r.rows.length ? r.rows[0].data : null;
 }
 
@@ -64,7 +64,7 @@ async function mergeProgress(userId, incoming) {
   // 只提交基于当前版本的合并结果，避免并发写入覆盖另一台设备的进度。
   for (let attempt = 0; attempt < 8; attempt++) {
     const { rows: [current] } = await db.query(
-      'SELECT data, revision FROM progress WHERE user_id = $1', [userId]
+      'SELECT data, revision FROM mg_quiz.progress WHERE user_id = $1', [userId]
     );
     const data = current ? mergeState(current.data, incoming) : incoming;
     const json = JSON.stringify(data);
@@ -72,12 +72,12 @@ async function mergeProgress(userId, incoming) {
     if (current && isDeepStrictEqual(current.data, data)) return { data };
     const result = current
       ? await db.query(
-        `UPDATE progress SET data = $2, revision = revision + 1, updated_at = now()
+        `UPDATE mg_quiz.progress SET data = $2, revision = revision + 1, updated_at = now()
          WHERE user_id = $1 AND revision = $3 RETURNING user_id`,
         [userId, json, current.revision]
       )
       : await db.query(
-        'INSERT INTO progress (user_id, data) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING user_id',
+        'INSERT INTO mg_quiz.progress (user_id, data) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING user_id',
         [userId, json]
       );
     if (result.rows.length) return { data };
@@ -111,11 +111,11 @@ app.post('/api/register', rateLimit(20, 60_000), async (req, res) => {
     const token = newToken();
     await db.transaction(async (client) => {
       const { rows: [{ id: userId }] } = await client.query(
-        'INSERT INTO users (username, username_lower, pass_hash) VALUES ($1, $2, $3) RETURNING id',
+        'INSERT INTO mg_quiz.users (username, username_lower, pass_hash) VALUES ($1, $2, $3) RETURNING id',
         [username, username.toLowerCase(), hash]
       );
-      await client.query('INSERT INTO progress (user_id, data) VALUES ($1, $2)', [userId, JSON.stringify(incoming)]);
-      await client.query('INSERT INTO auth_tokens (token, user_id) VALUES ($1, $2)', [token, userId]);
+      await client.query('INSERT INTO mg_quiz.progress (user_id, data) VALUES ($1, $2)', [userId, JSON.stringify(incoming)]);
+      await client.query('INSERT INTO mg_quiz.auth_tokens (token, user_id) VALUES ($1, $2)', [token, userId]);
     });
 
     res.json({ ok: true, token, username, data: incoming });
@@ -135,7 +135,7 @@ app.post('/api/login', rateLimit(30, 60_000), async (req, res) => {
     }
 
     const r = await db.query(
-      'SELECT id, username, pass_hash FROM users WHERE username_lower = $1',
+      'SELECT id, username, pass_hash FROM mg_quiz.users WHERE username_lower = $1',
       [username.toLowerCase()]
     );
     if (!r.rows.length || !verifyPassword(password, r.rows[0].pass_hash)) {
@@ -144,7 +144,7 @@ app.post('/api/login', rateLimit(30, 60_000), async (req, res) => {
 
     const userId = r.rows[0].id;
     const token = newToken();
-    await db.query('INSERT INTO auth_tokens (token, user_id) VALUES ($1, $2)', [token, userId]);
+    await db.query('INSERT INTO mg_quiz.auth_tokens (token, user_id) VALUES ($1, $2)', [token, userId]);
 
     const data = await loadProgress(userId);
     res.json({ ok: true, token, username: r.rows[0].username, data });
@@ -158,7 +158,7 @@ app.get('/api/me', async (req, res) => {
   try {
     const userId = await userOf(req);
     if (!userId) return fail(res, 401, '登录已失效，请重新登录');
-    const r = await db.query('SELECT username FROM users WHERE id = $1', [userId]);
+    const r = await db.query('SELECT username FROM mg_quiz.users WHERE id = $1', [userId]);
     if (!r.rows.length) return fail(res, 401, '账号不存在');
     const data = await loadProgress(userId);
     res.json({ ok: true, username: r.rows[0].username, data });
@@ -172,7 +172,7 @@ app.post('/api/logout', async (req, res) => {
   try {
     const h = String(req.headers.authorization || '');
     const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
-    if (token) await db.query('DELETE FROM auth_tokens WHERE token = $1', [token]);
+    if (token) await db.query('DELETE FROM mg_quiz.auth_tokens WHERE token = $1', [token]);
     res.json({ ok: true });
   } catch (e) {
     fail(res, 500, '退出失败');
@@ -203,7 +203,7 @@ app.put('/api/progress', async (req, res) => {
 // 所有人（包括未登录访客）可以编辑，版本号用于防止并发覆盖。
 app.get('/api/knowledge', async (req, res) => {
   try {
-    const { rows } = await db.query('SELECT * FROM knowledge_chapters ORDER BY chapter_id');
+    const { rows } = await db.query('SELECT * FROM mg_quiz.knowledge_chapters ORDER BY chapter_id');
     res.json({ ok: true, chapters: rows });
   } catch (e) {
     console.error('knowledge list failed', e.code || e.name);
@@ -224,7 +224,7 @@ app.get('/api/knowledge/:chapter/history', async (req, res) => {
   }
   try {
     const { rows } = await db.query(
-      `SELECT revision, author_name, updated_at FROM knowledge_revisions
+      `SELECT revision, author_name, updated_at FROM mg_quiz.knowledge_revisions
        WHERE chapter_id = $1 AND revision < $2 ORDER BY revision DESC LIMIT 21`,
       [req.knowledgeId, before]
     );
@@ -242,7 +242,7 @@ app.get('/api/knowledge/:chapter/history/:revision', async (req, res) => {
   }
   try {
     const { rows } = await db.query(
-      'SELECT * FROM knowledge_revisions WHERE chapter_id = $1 AND revision = $2',
+      'SELECT * FROM mg_quiz.knowledge_revisions WHERE chapter_id = $1 AND revision = $2',
       [req.knowledgeId, revision]
     );
     if (!rows.length) return fail(res, 404, '版本不存在');
@@ -268,25 +268,25 @@ app.put('/api/knowledge/:chapter', rateLimit(20, 60_000), async (req, res) => {
     if (req.headers.authorization) {
       const userId = await userOf(req);
       if (!userId) return fail(res, 401, '登录已失效，请重新登录或退出后作为访客保存');
-      const { rows } = await db.query('SELECT username FROM users WHERE id = $1', [userId]);
+      const { rows } = await db.query('SELECT username FROM mg_quiz.users WHERE id = $1', [userId]);
       if (!rows.length) return fail(res, 401, '账号不存在');
       author = rows[0].username;
     }
     const chapter = await db.transaction(async client => {
       const { rows: [current] } = await client.query(
-        'SELECT * FROM knowledge_chapters WHERE chapter_id = $1', [req.knowledgeId]
+        'SELECT * FROM mg_quiz.knowledge_chapters WHERE chapter_id = $1', [req.knowledgeId]
       );
       if (current.revision !== body.revision) return null;
       if (current.content === content) return current;
       const { rows: [updated] } = await client.query(
-        `UPDATE knowledge_chapters SET content = $2, revision = revision + 1,
+        `UPDATE mg_quiz.knowledge_chapters SET content = $2, revision = revision + 1,
          author_name = $3, updated_at = now()
          WHERE chapter_id = $1 AND revision = $4 RETURNING *`,
         [req.knowledgeId, content, author, body.revision]
       );
       if (!updated) return null;
       await client.query(
-        `INSERT INTO knowledge_revisions (chapter_id, revision, content, author_name, updated_at)
+        `INSERT INTO mg_quiz.knowledge_revisions (chapter_id, revision, content, author_name, updated_at)
          VALUES ($1, $2, $3, $4, $5)`,
         [updated.chapter_id, updated.revision, content, author, updated.updated_at]
       );
@@ -294,7 +294,7 @@ app.put('/api/knowledge/:chapter', rateLimit(20, 60_000), async (req, res) => {
     });
     if (!chapter) {
       const { rows: [latest] } = await db.query(
-        'SELECT * FROM knowledge_chapters WHERE chapter_id = $1', [req.knowledgeId]
+        'SELECT * FROM mg_quiz.knowledge_chapters WHERE chapter_id = $1', [req.knowledgeId]
       );
       return res.status(409).json({ ok: false, error: '这章刚被其他人修改，请对照最新内容后保存', latest });
     }
