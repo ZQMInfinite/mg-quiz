@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>毛概 · 刷题</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">毛</div>
+      <div class="brand-text">
+        <strong>毛概</strong>
+        <span>9 个章节 · 955 题</span>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <a href="#/home" data-route="home">
+        <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21H3z"/></svg>练习首页
+      </a>
+      <a href="#/knowledge" data-route="knowledge">
+        <svg viewBox="0 0 24 24"><path d="M12 5C9 3 5 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-2-1-6-1-9 1Zm0 0v15"/></svg>知识库
+      </a>
+      <a href="#/wrong" data-route="wrong">
+        <svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h10M4 19h7"/><circle cx="18" cy="17" r="3.2"/></svg>错题本<span class="nav-badge" id="navWrong"></span>
+      </a>
+      <a href="#/exam" data-route="exam">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg>模拟考试
+      </a>
+      <a href="#/stats" data-route="stats">
+        <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>统计
+      </a>
+      <a href="#/search" data-route="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>搜题
+      </a>
+    </nav>
+    <div class="side-foot">
+      <label class="switch-row">
+        <span>即时判题</span>
+        <input type="checkbox" id="modeSwitch" checked>
+        <i class="switch"></i>
+      </label>
+      <p class="side-hint">关闭后改为交卷统一判分</p>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <header class="account-header" data-account hidden></header>
+    <section class="view" id="view-home"></section>
+    <section class="view" id="view-practice"></section>
+    <section class="view" id="view-wrong"></section>
+    <section class="view" id="view-exam"></section>
+    <section class="view" id="view-stats">
+      <div id="statsContent"></div>
+    </section>
+    <section class="view" id="view-search"></section>
+    <section class="view" id="view-written"></section>
+    <section class="view" id="view-knowledge"></section>
+  </main>
+
+  <nav class="tabbar" id="tabbar">
+    <a href="#/home" data-route="home"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21H3z"/></svg><span>练习</span></a>
+    <a href="#/knowledge" data-route="knowledge"><svg viewBox="0 0 24 24"><path d="M12 5C9 3 5 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-2-1-6-1-9 1Zm0 0v15"/></svg><span>知识库</span></a>
+    <a href="#/wrong" data-route="wrong"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h10M4 19h7"/><circle cx="18" cy="17" r="3.2"/></svg><span>错题</span></a>
+    <a href="#/exam" data-route="exam"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg><span>模考</span></a>
+    <a href="#/stats" data-route="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>统计</span></a>
+    <a href="#/search" data-route="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>搜题</span></a>
+  </nav>
+</div>
+
+<div class="lightbox" id="lightbox"><img alt="题目插图"></div>
+<div class="toast" id="toast"></div>
+<dialog class="account-dialog" id="accountDialog" aria-labelledby="accountTitle">
+  <form id="accountForm">
+    <div class="sheet-head">
+      <h3 id="accountTitle">登录</h3>
+      <button class="btn ghost" type="button" id="accountClose">关闭</button>
+    </div>
+    <label>用户名 <input name="username" required autocomplete="username" maxlength="20"></label>
+    <label>密码 <input name="password" required type="password" maxlength="128"></label>
+    <p class="account-message" role="status" id="accountMessage"></p>
+    <button class="btn primary" type="submit" id="accountSubmit">登录</button>
+  </form>
+</dialog>
+<script src="data.js"></script>
+<script src="explanations.js"></script>
+<script src="practice-state.js"></script>
+<script src="knowledge.js"></script>
+<script src="app.js"></script>
+<script src="sync.js"></script>
+</body>
+</html>

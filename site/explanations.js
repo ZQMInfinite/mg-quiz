@@ -1,0 +1,1 @@
+window.QB_EXPLANATIONS = {};
