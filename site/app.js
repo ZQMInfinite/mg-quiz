@@ -134,9 +134,7 @@
   }
 
   function explanationOf(q) {
-    var chapter = window.QB_EXPLANATIONS && window.QB_EXPLANATIONS[D.c[q.c].n];
-    var group = chapter && chapter[q.s];
-    return (group && group[q.n - 1]) || q.x || '';
+    return (window.QB_EXPLANATIONS && window.QB_EXPLANATIONS[q.sourceId]) || q.x || q.analysis || '';
   }
 
   function questionFigures(q, lazy) {
@@ -253,7 +251,7 @@
       heroSub = TOTAL + ' 道客观题 · ' + D.c.length + ' 个章节 · 随时续做';
     }
     h += '<div class="hero"><div class="hero-txt"><h2>' + heroTitle + '</h2><p>' + heroSub + '</p></div>' + heroBtn + '</div>';
-    h += '<a class="written-entry card" href="#/written"><div><b>简答与笔记练习</b><span>另有 ' + D.w.length + ' 题未附答案，保留原题供复习记录</span></div><span>进入练习 →</span></a>';
+    h += '<a class="written-entry card" href="#/written"><div><b>简答与笔记练习</b><span>另有 ' + D.w.length + ' 题，附参考论述要点，可记录复习笔记</span></div><span>进入练习 →</span></a>';
 
     h += '<div class="stat-grid">';
     h += statCard(st.done + '<em>/' + TOTAL + '</em>', '已做题数');
@@ -406,8 +404,8 @@
         '正确答案：<b>' + ansText(q) + '</b>' + (q.s === 2 ? '（多选题，需全部选对）' : '') +
         '</div></div>';
       var explanation = explanationOf(q);
-      if (explanation) h += '<div class="qfix"><b>原题解析</b><p>' + esc(explanation) + '</p></div>';
-      else h += '<p class="q-source-note">原题未提供解析，以上答案按导入题库展示。</p>';
+      if (explanation) h += '<div class="qfix"><b>参考解析</b><p>' + esc(explanation) + '</p></div>';
+      else h += '<p class="q-source-note">解析暂未加载，请联网刷新。以上答案按导入题库展示。</p>';
     } else {
       h += '<p class="q-hint">' + (instant ? (q.s === 2 ? '多选题：选择所有正确项后点「提交」' : '选择后立即判题') : '交卷时统一判分，可以先跳题再回来改') + '</p>';
     }
@@ -620,7 +618,7 @@
         (sel.length ? '<span>你的答案 <s>' + esc(mineText(q, sel)) + '</s></span>' : '') +
         '</div>';
       if (explanation) {
-        h += '<details class="qfix"><summary>查看解析</summary><p>' + esc(explanation) + '</p>' +
+        h += '<details class="qfix"><summary>查看参考解析</summary><p>' + esc(explanation) + '</p>' +
           questionFigures(q, true) + '</details>';
       }
       h += '</div>';
@@ -887,11 +885,12 @@
   function renderWritten() {
     if (document.activeElement && document.activeElement.hasAttribute('data-written-note')) return;
     var h = '<div class="page-head"><div><h1>简答与笔记练习</h1><p>保留题库原分类，共 ' + D.w.length + ' 题</p></div><a class="btn" href="#/home">返回练习</a></div>';
-    h += '<div class="written-notice">这 7 题在原题库中标为简答题，未附参考答案。可在下方写复习笔记，不计入客观题正确率和模考。笔记自动保存在本机，登录后同步。</div>';
+    h += '<div class="written-notice">这 7 题在原题库中标为简答题，未附标准答案。下方另补参考解析与论述要点，可结合教材写复习笔记，不计入客观题正确率和模考。笔记自动保存在本机，登录后同步。</div>';
     D.w.forEach(function (question, index) {
       var note = S.notes && S.notes[question.sourceId];
       h += '<article class="card written-card"><p class="written-chapter">' + esc(D.c[question.c].n) + ' · 原题第 ' + question.sourceIndex + ' 题</p>' +
         '<h2>' + (index + 1) + '. ' + esc(question.q) + '</h2><div class="q-points">' + question.points.map(function (point) { return '<small>' + esc(point) + '</small>'; }).join('') + '</div>' +
+        '<details class="qfix"><summary>参考解析与论述要点</summary><p>' + esc(explanationOf(question)) + '</p></details>' +
         '<label for="written-' + question.sourceId + '">我的思路与笔记</label><textarea id="written-' + question.sourceId + '" data-written-note="' + question.sourceId + '" maxlength="10000" placeholder="写下概念、论述思路或需要查证的内容">' + esc(note ? note.text : '') + '</textarea>' +
         '<small class="written-save" role="status">' + (note ? '已保存' : '输入后自动保存') + '</small></article>';
     });
