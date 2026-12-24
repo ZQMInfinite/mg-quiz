@@ -42,15 +42,6 @@ const c = names.map((name, i) => ({ n: name, t: counts[i].reduce((a, b) => a + b
 fs.writeFileSync(path.join(root, 'site/data.js'), 'window.QB=' + JSON.stringify({ c, q, w: written, totalSource: source.length }) + ';\n');
 fs.writeFileSync(path.join(root, 'site/explanations.js'), 'window.QB_EXPLANATIONS=' + JSON.stringify(reference) + ';\n');
 fs.writeFileSync(path.join(root, 'site/chapters.json'), JSON.stringify(names, null, 2) + '\n');
-const seeds = names.map((title, id) => {
-  const chapter = source.filter(row => row.chapter === title);
-  const points = [...new Set(chapter.flatMap(row => row.knowledge_points || []))];
-  const analysis = chapter.filter(row => row.analysis?.trim());
-  return { id, title, content: '## 本章复习范围\n' + points.map(point => '- ' + point).join('\n') +
-    (analysis.length ? '\n\n## 题库已有解析摘录\n' + analysis.map(row => '### 原题第 ' + row.index + ' 题\n' + row.stem + '\n' + row.analysis).join('\n\n') : '') +
-    '\n\n## 共同补充\n可在本章补充概念解释、易混淆点和复习笔记。上方复习范围来自原题库知识点标签。' };
-});
-fs.writeFileSync(path.join(root, 'lib/knowledge-seed.json'), JSON.stringify(seeds, null, 2) + '\n');
 console.log(JSON.stringify({ chapters: c.length, objective: q.length, written: written.length, originalAnalysis: q.filter(row => row.x).length,
   referenceExplanations: Object.keys(reference).length, uniqueExplanations: explanations.unique,
   types: labels.map((name, s) => ({ name, count: q.filter(row => row.s === s).length })) }));

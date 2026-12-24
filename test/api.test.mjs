@@ -41,7 +41,10 @@ test('accounts and concurrent progress sync', async (t) => {
   await api('knowledge/0/organize', {
     method: 'POST', data: { content: '', instruction: '整理本章' }, status: 404,
   });
-  assert.equal(Object.hasOwn(await api('knowledge'), 'ai'), false);
+  await api('knowledge', { status: 404 });
+  await api('knowledge/0/history', { status: 404 });
+  await api('knowledge/0', { method: 'PUT', data: { content: 'removed', revision: 1 }, status: 404 });
+  assert.equal((await fetch(base + '/knowledge.js')).status, 404);
 
   const username = 'qa_' + Date.now();
   const password = 'local-regression-qa';
@@ -58,54 +61,6 @@ test('accounts and concurrent progress sync', async (t) => {
   assert.notEqual(first.token, second.token);
   assert.equal(second.data.rec[0].a, 1);
 
-  await t.test('public chapter knowledge, attribution, history and concurrent edits', async () => {
-    const initial = await api('knowledge');
-    assert.equal(initial.chapters.length, 9);
-    assert.deepEqual(initial.chapters.map(chapter => chapter.title),
-      JSON.parse((await (await fetch(base + '/chapters.json')).text())));
-    assert.ok(initial.chapters.every(chapter => chapter.content.length > 100 && chapter.revision === 1));
-    const original = initial.chapters[0];
-    const write = (content, revision, options = {}) => api('knowledge/0', {
-      method: 'PUT', data: { content, revision }, ...options,
-    });
-    const guest = (await write('## 共同笔记\r\n访客也可以编辑。', 1)).chapter;
-    assert.equal(guest.revision, 2);
-    assert.equal(guest.content, '## 共同笔记\n访客也可以编辑。');
-    assert.equal(guest.author_name, '访客');
-    assert.equal((await api('knowledge')).chapters[0].content, guest.content);
-    assert.equal((await write(guest.content, 2)).chapter.revision, 2);
-    await write('空白', 2, { token: 'invalid-token', status: 401 });
-    const signed = (await write('已登录用户补充的内容', 2, { token: second.token })).chapter;
-    assert.equal(signed.author_name, username);
-    assert.equal(signed.revision, 3);
-    const conflict = await write('旧页面的修改不能覆盖最新内容', 2, { status: 409 });
-    assert.equal(conflict.latest.content, signed.content);
-    assert.equal(conflict.latest.revision, 3);
-    const race = await Promise.all(['设备一', '设备二'].map(content => fetch(base + '/api/knowledge/0', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, revision: 3 }),
-    })));
-    assert.deepEqual(race.map(response => response.status).sort(), [200, 409]);
-    const winner = (await (race.find(response => response.status === 200)).json()).chapter;
-    const history = await api('knowledge/0/history');
-    assert.deepEqual(history.history.map(item => item.revision), [4, 3, 2, 1]);
-    assert.equal(history.hasMore, false);
-    assert.equal((await api('knowledge/0/history/1')).version.content, original.content);
-    assert.equal((await api('knowledge/0/history/4')).version.content, winner.content);
-    assert.deepEqual((await api('knowledge/0/history?before=3')).history.map(item => item.revision), [2, 1]);
-    await api('knowledge/0/history?before=bad', { status: 400 });
-    await api('knowledge/0/history/999', { status: 404 });
-    await api('knowledge/0/history/0', { status: 400 });
-    await api('knowledge/9/history', { status: 404 });
-    await api('knowledge/9', { method: 'PUT', data: { content: 'invalid', revision: 1 }, status: 404 });
-    await write('  ', 4, { status: 400 });
-    await write('missing revision', undefined, { status: 400 });
-    await write('x'.repeat(50_001), 4, { status: 413 });
-    const restored = (await write(original.content, 4)).chapter;
-    assert.equal(restored.revision, 5);
-    assert.equal((await api('knowledge/0/history/4')).version.content, winner.content);
-    assert.equal((await api('knowledge')).chapters[1].revision, 1);
-  });
-
   const put = (token, data) => api('progress', { method: 'PUT', token, data: { data } });
   await t.test('all 948 objective questions and written notes survive synchronization', async () => {
     const queue = Array.from({ length: 948 }, (_, index) => index);
@@ -119,8 +74,6 @@ test('accounts and concurrent progress sync', async (t) => {
     const stale = (await put(first.token, { notes: data.notes })).data;
     assert.equal(stale.notes['887692989'].text, '设备二的新笔记');
     assert.equal(stale.banks.all.queue.length, 948);
-    const ninth = await api('knowledge/8/history');
-    assert.equal(ninth.history[0].revision, 1);
   });
   const session = { queue: [1, 2], started: 100, updated: 200, ans: { 1: [0] }, judged: { 1: 0 } };
   const batches = await Promise.all([
@@ -173,6 +126,22 @@ test('accounts and concurrent progress sync', async (t) => {
   assert.equal(progress.banks['chapter:马克思主义中国化时代化的历史进程与理论成果'].i, 0);
   assert.equal(progress.banks['chapter:马克思主义中国化时代化的历史进程与理论成果'].finished, false);
   assert.equal(progress.banks.all.opened, 500);
+
+  await t.test('weighted exam scores and shuffled sessions keep their identity through account sync', async () => {
+    const shuffleSession = { ...fullBank, title: '乱序 · 全库', started: 800, updated: 800, opened: 800 };
+    const exam = { ...session, title: '模拟考试 · 80 题 · 100 分', exam: true, scoring: 'weighted-v1',
+      started: 900, opened: 900, updated: 901, finished: true };
+    const record = { ts: 901, right: 20, total: 80, title: exam.title, used: 5, scoring: 'weighted-v1', score: 40, maxScore: 100 };
+    await put(first.token, { sess: shuffleSession });
+    await put(second.token, { sess: exam, exams: [record] });
+    const saved = (await api('me', { token: first.token })).data;
+    assert.equal(saved.sess.scoring, 'weighted-v1');
+    assert.equal(saved.sess.started, 900);
+    assert.equal(saved.banks.shuffle.started, 800);
+    assert.equal(saved.banks.shuffle.bank, 'shuffle');
+    assert.equal(saved.exams[0].score, 40);
+    assert.equal(saved.exams[0].maxScore, 100);
+  });
 
   await api('logout', { method: 'POST', token: first.token });
   await api('me', { token: first.token, status: 401 });

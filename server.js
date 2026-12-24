@@ -6,7 +6,6 @@ const express = require('express');
 const db = require('./lib/db');
 const { hashPassword, verifyPassword, newToken, USERNAME_RE, normalizeUsername } = require('./lib/auth');
 const { sanitize, mergeState, sizeOf, MAX_BYTES } = require('./lib/state');
-const knowledgeChapters = require('./lib/knowledge-seed.json');
 
 const app = express();
 const PORT = process.env.PORT || 3220;
@@ -200,111 +199,6 @@ app.put('/api/progress', async (req, res) => {
 });
 
 /* --------------------------- 静态站点 --------------------------- */
-// 所有人（包括未登录访客）可以编辑，版本号用于防止并发覆盖。
-app.get('/api/knowledge', async (req, res) => {
-  try {
-    const { rows } = await db.query('SELECT * FROM mg_quiz.knowledge_chapters ORDER BY chapter_id');
-    res.json({ ok: true, chapters: rows });
-  } catch (e) {
-    console.error('knowledge list failed', e.code || e.name);
-    fail(res, 503, '知识库暂时无法连接，请稍后重试');
-  }
-});
-
-app.use('/api/knowledge/:chapter', (req, res, next) => {
-  if (!/^\d+$/.test(req.params.chapter) || !knowledgeChapters.some(chapter => chapter.id === Number(req.params.chapter))) return fail(res, 404, '章节不存在');
-  req.knowledgeId = Number(req.params.chapter);
-  next();
-});
-
-app.get('/api/knowledge/:chapter/history', async (req, res) => {
-  const before = req.query.before === undefined ? 2147483647 : Number(req.query.before);
-  if (!Number.isInteger(before) || before < 1 || before > 2147483647) {
-    return fail(res, 400, '历史版本参数有误');
-  }
-  try {
-    const { rows } = await db.query(
-      `SELECT revision, author_name, updated_at FROM mg_quiz.knowledge_revisions
-       WHERE chapter_id = $1 AND revision < $2 ORDER BY revision DESC LIMIT 21`,
-      [req.knowledgeId, before]
-    );
-    res.json({ ok: true, history: rows.slice(0, 20), hasMore: rows.length > 20 });
-  } catch (e) {
-    console.error('knowledge history failed', e.code || e.name);
-    fail(res, 503, '历史记录读取失败，请稍后重试');
-  }
-});
-
-app.get('/api/knowledge/:chapter/history/:revision', async (req, res) => {
-  const revision = Number(req.params.revision);
-  if (!Number.isInteger(revision) || revision < 1 || revision > 2147483647) {
-    return fail(res, 400, '版本号有误');
-  }
-  try {
-    const { rows } = await db.query(
-      'SELECT * FROM mg_quiz.knowledge_revisions WHERE chapter_id = $1 AND revision = $2',
-      [req.knowledgeId, revision]
-    );
-    if (!rows.length) return fail(res, 404, '版本不存在');
-    res.json({ ok: true, version: rows[0] });
-  } catch (e) {
-    console.error('knowledge version failed', e.code || e.name);
-    fail(res, 503, '历史版本读取失败，请稍后重试');
-  }
-});
-
-app.put('/api/knowledge/:chapter', rateLimit(20, 60_000), async (req, res) => {
-  const body = req.body || {};
-  if (typeof body.content !== 'string' || !body.content.trim()) {
-    return fail(res, 400, '请填写知识库内容');
-  }
-  const content = body.content.replace(/\r\n?/g, '\n').trim();
-  if (content.length > 50_000) return fail(res, 413, '每章最多保存 50000 个字符');
-  if (!Number.isInteger(body.revision) || body.revision < 1 || body.revision >= 2147483647) {
-    return fail(res, 400, '版本号有误，请重新加载章节');
-  }
-  try {
-    let author = '访客';
-    if (req.headers.authorization) {
-      const userId = await userOf(req);
-      if (!userId) return fail(res, 401, '登录已失效，请重新登录或退出后作为访客保存');
-      const { rows } = await db.query('SELECT username FROM mg_quiz.users WHERE id = $1', [userId]);
-      if (!rows.length) return fail(res, 401, '账号不存在');
-      author = rows[0].username;
-    }
-    const chapter = await db.transaction(async client => {
-      const { rows: [current] } = await client.query(
-        'SELECT * FROM mg_quiz.knowledge_chapters WHERE chapter_id = $1', [req.knowledgeId]
-      );
-      if (current.revision !== body.revision) return null;
-      if (current.content === content) return current;
-      const { rows: [updated] } = await client.query(
-        `UPDATE mg_quiz.knowledge_chapters SET content = $2, revision = revision + 1,
-         author_name = $3, updated_at = now()
-         WHERE chapter_id = $1 AND revision = $4 RETURNING *`,
-        [req.knowledgeId, content, author, body.revision]
-      );
-      if (!updated) return null;
-      await client.query(
-        `INSERT INTO mg_quiz.knowledge_revisions (chapter_id, revision, content, author_name, updated_at)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [updated.chapter_id, updated.revision, content, author, updated.updated_at]
-      );
-      return updated;
-    });
-    if (!chapter) {
-      const { rows: [latest] } = await db.query(
-        'SELECT * FROM mg_quiz.knowledge_chapters WHERE chapter_id = $1', [req.knowledgeId]
-      );
-      return res.status(409).json({ ok: false, error: '这章刚被其他人修改，请对照最新内容后保存', latest });
-    }
-    res.json({ ok: true, chapter });
-  } catch (e) {
-    console.error('knowledge save failed', e.code || e.name);
-    fail(res, 503, '保存失败，草稿已保留，请稍后重试');
-  }
-});
-
 app.use('/api', (req, res) => fail(res, 404, 'not found'));
 app.use(express.static(SITE_DIR, {
   setHeaders: (res) => res.setHeader('X-JG-App', '1'),
