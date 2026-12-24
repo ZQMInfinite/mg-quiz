@@ -61,4 +61,4 @@ function loadExplanations(source, directory = path.join(__dirname, 'explanations
   return { byId, unique: groups.size };
 }
 
-module.exports = { questionKey, loadExplanations };
+module.exports = { questionKey, answerKey, loadExplanations };

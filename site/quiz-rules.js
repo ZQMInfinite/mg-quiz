@@ -17,7 +17,7 @@
 
   function optionOrder(question, session) {
     var order = question.o.map(function (_, index) { return index; });
-    if (!session || !(session.exam || session.bank === 'shuffle' || session.title === '乱序 · 全库')) return order;
+    if (!session || !(session.exam || session.bank === 'shuffle' || session.bank === 'shuffle:offline-v1' || session.title === '乱序 · 全库')) return order;
     // 用会话开始时间和题目身份生成稳定的展示顺序；原始选项和已存答案始终不改。
     var key = String(session.started) + '|' + question.sourceId;
     var seed = 2166136261;
@@ -53,7 +53,7 @@
     var limits = pools.map(function (groups) { return groups.reduce(function (sum, ids) { return sum + ids.length; }, 0); });
     var error = examError(limits);
     if (error) throw new Error(error);
-    var picked = [];
+    var picked = [[], [], []];
     pools.forEach(function (groups, type) {
       var count = EXAM_COUNTS[type];
       var quotas = groups.map(function (ids) {
@@ -63,9 +63,9 @@
       var assigned = quotas.reduce(function (sum, quota) { return sum + quota.slots; }, 0);
       quotas = shuffle(quotas, random).sort(function (a, b) { return b.remainder - a.remainder; });
       for (var i = 0; i < count - assigned; i++) quotas[i].slots++;
-      quotas.forEach(function (quota) { picked = picked.concat(shuffle(quota.ids, random).slice(0, quota.slots)); });
+      quotas.forEach(function (quota) { picked[type] = picked[type].concat(shuffle(quota.ids, random).slice(0, quota.slots)); });
     });
-    return shuffle(picked, random);
+    return [1, 2, 0].reduce(function (queue, type) { return queue.concat(shuffle(picked[type], random)); }, []);
   }
 
   function result(session, questions) {

@@ -143,6 +143,20 @@ test('accounts and concurrent progress sync', async (t) => {
     assert.equal(saved.exams[0].maxScore, 100);
   });
 
+  await t.test('all 765 offline questions synchronize without overwriting original chapter sessions', async () => {
+    const full = { queue: Array.from({ length: 765 }, (_, i) => 948 + i), title: '全部题目 · 离线去重题库',
+      started: 1000, opened: 1000, updated: 1001, i: 764, ans: { 1712: [1] } };
+    const saved = (await put(first.token, { sess: full, rec: { 1712: { a: 1, r: 1 } } })).data;
+    assert.equal(saved.sess.bank, 'all:offline-v1');
+    assert.equal(saved.sess.queue.length, 765);
+    assert.equal(saved.sess.i, 764);
+    assert.deepEqual(saved.sess.ans[1712], [1]);
+    assert.equal(saved.banks['chapter:马克思主义中国化时代化的历史进程与理论成果'].started, 700);
+    const other = (await api('me', { token: second.token })).data;
+    assert.equal(other.banks['all:offline-v1'].i, 764);
+    assert.equal(other.rec[1712].a, 1);
+  });
+
   await api('logout', { method: 'POST', token: first.token });
   await api('me', { token: first.token, status: 401 });
   assert.equal((await api('me', { token: second.token })).data.rec[1].a, 4);

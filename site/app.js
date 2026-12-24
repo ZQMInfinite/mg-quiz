@@ -4,12 +4,19 @@
   var D = window.QB;
   var Practice = window.JGPractice;
   var Rules = window.MGQuizRules;
+  var CHAPTER_TOTAL = D.q.length;
+  var FULL_IDS = D.f.map(function (_, index) { return CHAPTER_TOTAL + index; });
+  var FULL_SET = new Set(FULL_IDS);
+  var FULL_ALL_BANK = 'all:' + D.fullSource.version;
+  var FULL_SHUFFLE_BANK = 'shuffle:' + D.fullSource.version;
+  var WRONG_CHAPTERS = D.c.concat(D.fc.slice(D.c.length));
+  D.q = D.q.concat(D.f);
   var LS = 'mg_quiz_v1';
   // 判断题在题库里没有选项数组，统一补成两项，前端各处逻辑即可共用
   D.q.forEach(function (q) {
     if (q.s === 0 && !q.o) q.o = ['正确', '错误'];
   });
-  var TOTAL = D.q.length;
+  var TOTAL = FULL_IDS.length;
   var SEC_NAME = ['判断', '单选', '多选'];
   var SEC_CLASS = ['judge', 'single', 'multi'];
 
@@ -70,6 +77,9 @@
       }
     }
     state.sess = Practice.resolveActive(state.banks, validSession(active) ? active : null);
+    // 旧版全库进度保留归档，新全库使用独立记录；章节会话继续原样恢复。
+    if (['all', 'shuffle'].indexOf(Practice.bankOf(state.sess)) >= 0) state.sess = null;
+    if (state.sess && state.sess.exam && state.sess.queue.some(function (id) { return !FULL_SET.has(id); })) state.sess = null;
   }
   function activeProfile() {
     try {
@@ -188,7 +198,7 @@
     var done = 0, attempts = 0, corrects = 0, wrongCount = 0, stars = 0;
     for (var id in S.rec) {
       var r = S.rec[id];
-      if (r.a > 0) done++;
+      if (r.a > 0 && FULL_SET.has(Number(id))) done++;
       attempts += r.a; corrects += r.r;
       if (r.w > 0 && !r.mastered) wrongCount++;
       if (r.star) stars++;
@@ -213,7 +223,7 @@
 
   function chapterStats(ci) {
     var done = 0, attempts = 0, corrects = 0;
-    for (var i = 0; i < D.q.length; i++) {
+    for (var i = 0; i < CHAPTER_TOTAL; i++) {
       if (D.q[i].c !== ci) continue;
       var r = S.rec[i];
       if (!r || !r.a) continue;
@@ -241,32 +251,32 @@
       heroSub = esc(sess.title) + ' · 答对 ' + (sess.rightN || 0) + ' / ' + sess.queue.length + ' 题，' + (sess.exam ? '再考一次将重新抽题' : '点右侧重做这组题');
     } else {
       heroBtn = '<button class="hero-btn" data-act="start-all"><svg viewBox="0 0 24 24"><path d="M7 4l12 8-12 8z"/></svg>开始刷题</button>';
-      heroTitle = '从第一题开始，按章节稳步推进';
-      heroSub = TOTAL + ' 道客观题 · ' + D.c.length + ' 个章节 · 随时续做';
+      heroTitle = '从第一题开始，逐题稳步练习';
+      heroSub = '离线题库去重后 ' + TOTAL + ' 道客观题 · 章节练习保留原 ' + D.totalSource + ' 题';
     }
     h += '<div class="hero"><div class="hero-txt"><h2>' + heroTitle + '</h2><p>' + heroSub + '</p></div>' + heroBtn + '</div>';
     h += '<a class="written-entry card" href="#/written"><div><b>简答与笔记练习</b><span>另有 ' + D.w.length + ' 题，附参考论述要点，可记录复习笔记</span></div><span>进入练习 →</span></a>';
 
     h += '<div class="stat-grid">';
-    h += statCard(st.done + '<em>/' + TOTAL + '</em>', '已做题数');
+    h += statCard(st.done + '<em>/' + TOTAL + '</em>', '全库已做题数');
     h += statCard(st.acc + '<em>%</em>', '累计正确率');
     h += statCard(st.wrong + '', '待复习错题');
     h += statCard(st.streak + '<em>天</em>', '连续打卡');
     h += '</div>';
 
-    h += '<div class="section-title"><h3>全库练习</h3></div><div class="chips bank-entries">';
-    h += bankButton('start-all', '', '刷全库', 'all', TOTAL);
-    h += bankButton('shuffle-all', '', '乱序刷全库', 'shuffle', TOTAL);
+    h += '<div class="section-title"><h3>全库练习</h3><span>离线题库去重 · ' + TOTAL + ' 道客观题</span></div><div class="chips bank-entries">';
+    h += bankButton('start-all', '', '刷全库', FULL_ALL_BANK, TOTAL);
+    h += bankButton('shuffle-all', '', '乱序刷全库', FULL_SHUFFLE_BANK, TOTAL);
     h += '</div><div class="section-title"><h3>按题型刷</h3>' +
       '<button class="switch-inline' + (S.prefs.shuffle ? ' on' : '') + '" data-act="toggle-shuffle" title="只对新开始的练习生效">乱序出题<span class="sw"></span></button></div>';
     h += '<div class="chips" style="margin-bottom:26px">';
     [0, 1, 2].forEach(function (sec) {
-      var n = D.q.filter(function (q) { return q.s === sec; }).length;
+      var n = D.q.slice(0, CHAPTER_TOTAL).filter(function (q) { return q.s === sec; }).length;
       h += bankButton('sec', ' data-sec="' + sec + '"', SEC_NAME[sec] + '题', 'type:' + sec, n);
     });
     h += '</div>';
 
-    h += '<div class="section-title"><h3>按章节练</h3></div><div class="chap-list">';
+    h += '<div class="section-title"><h3>按章节练</h3><span>原题库 ' + D.totalSource + ' 题</span></div><div class="chap-list">';
     D.c.forEach(function (c, ci) {
       var cs = chapterStats(ci);
       var pct = cs.total ? Math.round(cs.done / cs.total * 100) : 0;
@@ -321,7 +331,8 @@
     openSession(sess);
   }
 
-  function allIds() { var a = []; for (var i = 0; i < D.q.length; i++) a.push(i); return a; }
+  function allIds() { return FULL_IDS.slice(); }
+  function chapterName(q) { return (q.pool === 'offline' ? D.fc : D.c)[q.c].n; }
   function idsOf(pred) {
     var a = [];
     for (var i = 0; i < D.q.length; i++) if (pred(D.q[i], i)) a.push(i);
@@ -330,7 +341,7 @@
   function startPractice(ids, title) {
     var key = Practice.bankOf({ title: title });
     var saved = S.banks[key];
-    var fixedBank = key === 'all' || key === 'shuffle' || /^(chapter|type):/.test(key || '');
+    var fixedBank = key === FULL_ALL_BANK || key === FULL_SHUFFLE_BANK || /^(chapter|type):/.test(key || '');
     var sameSearch = key !== 'search' || (saved && saved.queue.length === ids.length &&
       ids.every(function (id) { return saved.queue.includes(id); }));
     if (saved && sameSearch && (!saved.finished || fixedBank)) {
@@ -340,7 +351,7 @@
     }
     if (!ids.length) { toast('这里还没有题目'); return; }
     var queue = ids;
-    if (key === 'shuffle' || S.prefs.shuffle) queue = shuffle(ids.slice());
+    if (key === FULL_SHUFFLE_BANK || S.prefs.shuffle) queue = shuffle(ids.slice());
     newSession({ queue: queue, title: title, instant: S.prefs.instant });
     go('#/practice');
   }
@@ -368,7 +379,7 @@
     h += '<div class="practice-top"><button class="back-btn" data-act="exit" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>';
     h += '<div class="practice-meta"><div class="row1"><b>' + esc(s.title) + '</b>' +
       '<span class="tag ' + SEC_CLASS[q.s] + '">' + SEC_NAME[q.s] + '</span>' +
-      (s.exam ? '<span class="tag">模考</span>' : '') +
+      (s.exam ? '<span class="tag">模考 · ' + (s.i + 1) + '/' + s.queue.length + '</span>' : '') +
       '</div><div class="trackline"><i style="width:' + Math.round((s.i + 1) / s.queue.length * 100) + '%"></i></div></div>';
     if (s.limit) h += '<div class="score-pill" id="clock">' + timerText() + '</div>';
     else h += '<div class="score-pill">' + (s.i + 1) + '/' + s.queue.length + '</div>';
@@ -650,7 +661,7 @@
 
   function renderWrong() {
     var all = wrongIds();
-    var counts = D.c.map(function () { return 0; });
+    var counts = WRONG_CHAPTERS.map(function () { return 0; });
     all.forEach(function (id) { counts[D.q[id].c]++; });
     var ids = wrongChapter < 0 ? all : all.filter(function (id) { return D.q[id].c === wrongChapter; });
     var mastered = 0;
@@ -662,9 +673,9 @@
       (ids.length ? '<button class="btn primary" data-act="redo-wrong">' + redoLabel + '</button>' : '') + '</div>';
 
     h += '<div class="chips wrong-filters" role="group" aria-label="按章节筛选错题">';
-    [-1].concat(D.c.map(function (_, ci) { return ci; })).forEach(function (ci) {
+    [-1].concat(WRONG_CHAPTERS.map(function (_, ci) { return ci; })).forEach(function (ci) {
       var active = ci === wrongChapter;
-      var name = ci < 0 ? '全部章节' : D.c[ci].n;
+      var name = ci < 0 ? '全部章节' : WRONG_CHAPTERS[ci].n;
       var count = ci < 0 ? all.length : counts[ci];
       h += '<button class="chip' + (active ? ' on' : '') + '" aria-pressed="' + active +
         '" data-act="filter-wrong" data-ci="' + ci + '">' + esc(name) + ' ' + count + '</button>';
@@ -685,7 +696,7 @@
       h += '<div class="wrong-item" data-act="open-q" data-qid="' + qid + '">' +
         '<div class="wl">' + stemHtml(q, qid) + '</div>' +
         '<div class="wm"><span class="tag ' + SEC_CLASS[q.s] + '">' + SEC_NAME[q.s] + '</span>' +
-        '<span>' + esc(D.c[q.c].n) + '</span>' +
+        '<span>' + esc(chapterName(q)) + (q.pool === 'offline' ? ' · 全库题库' : ' · 原章节题库') + '</span>' +
         '<span class="err">错 ' + r.w + ' 次</span><span class="okc">对 ' + r.r + ' 次</span>' +
         '<span class="need">' + ((2 - Math.min(2, r.streak || 0)) > 0 ? '再答对 ' + (2 - Math.min(2, r.streak || 0)) + ' 次出库' : '已达标') + '</span>' +
         '<span style="margin-left:auto">正确答案 ' + ansText(q) + '</span>' +
@@ -697,7 +708,7 @@
 
   /* ---------------- 模考 ---------------- */
   var examCfg = {
-    chs: D.c.map(function (_, ci) { return ci; }),
+    chs: D.fc.map(function (_, ci) { return ci; }),
     minutes: 30
   };
 
@@ -705,7 +716,8 @@
     var pools = SEC_NAME.map(function () {
       return examCfg.chs.map(function () { return []; });
     });
-    D.q.forEach(function (q, id) {
+    FULL_IDS.forEach(function (id) {
+      var q = D.q[id];
       var chapterIndex = examCfg.chs.indexOf(q.c);
       if (chapterIndex >= 0) pools[q.s][chapterIndex].push(id);
     });
@@ -719,7 +731,7 @@
   function updateExamSummary() {
     var limits = examPools().map(questionLimit);
     var error = examCfg.chs.length ? Rules.examError(limits) : '至少选择一个章节';
-    $('#examSummary').innerHTML = error || ('本次试卷共 <b>80 题 · 100 分</b> · 限时 <b>' + examCfg.minutes + ' 分钟</b><br>题目与选项均乱序；多选题全部选对得 2 分，少选、多选、错选均不得分。');
+    $('#examSummary').innerHTML = error || ('本次试卷共 <b>80 题 · 100 分</b> · 限时 <b>' + examCfg.minutes + ' 分钟</b><br>先单选、再多选、最后判断；各题型内题目及选项乱序。多选全部选对得 2 分，少选、多选、错选均不得分。');
     $('#examSummary').classList.toggle('invalid', Boolean(error));
     $('#startExam').disabled = Boolean(error);
   }
@@ -727,11 +739,11 @@
   function renderExamSetup() {
     var limits = examPools().map(questionLimit);
     var pool = limits.reduce(function (sum, count) { return sum + count; }, 0);
-    var h = '<div class="page-head"><div><h1>模拟考试</h1><p>按章节比例抽题，限时作答，交卷出分</p></div></div>';
+    var h = '<div class="page-head"><div><h1>模拟考试</h1><p>从离线去重题库抽题 · 单选 → 多选 → 判断</p></div></div>';
     h += '<div class="card setup-card">';
 
     h += '<div class="field"><label>考试范围<span class="sub">可多选，当前题库 ' + pool + ' 题</span></label><div class="chips" id="chChips">';
-    D.c.forEach(function (c, ci) {
+    D.fc.forEach(function (c, ci) {
       h += '<button class="chip ' + (examCfg.chs.indexOf(ci) >= 0 ? 'on' : '') + '" data-act="toggle-ch" data-ci="' + ci + '">' + esc(c.n) + ' <span style="color:var(--ink3)">' + c.t + '</span></button>';
     });
     h += '</div></div>';
@@ -790,7 +802,7 @@
     var h = '<div class="page-head"><div><h1>统计</h1><p>看清哪一章在拖后腿</p></div></div>';
 
     h += '<div class="stat-grid" style="grid-template-columns:repeat(3,1fr)">';
-    h += statCard(st.done + '<em>/' + TOTAL + '</em>', '已做题数');
+    h += statCard(st.done + '<em>/' + TOTAL + '</em>', '全库已做题数');
     h += statCard(st.acc + '<em>%</em>', '累计正确率');
     h += statCard(st.wrong + '', '待复习错题');
     h += '</div>';
@@ -897,7 +909,7 @@
     hits.slice(0, 60).forEach(function (qid) {
       var q = D.q[qid];
       h += '<div class="search-hit" data-act="open-q" data-qid="' + qid + '"><div class="sl">' + mark(q.q, kws) + '</div>' +
-        '<div class="sm">' + esc(D.c[q.c].n) + ' · ' + SEC_NAME[q.s] + ' · 第 ' + q.n + ' 题' + (q.f ? ' · 含图' : '') + '</div></div>';
+        '<div class="sm">' + esc(chapterName(q)) + ' · ' + SEC_NAME[q.s] + ' · 第 ' + q.n + ' 题 · ' + (q.pool === 'offline' ? '全库题库' : '原章节题库') + (q.f ? ' · 含图' : '') + '</div></div>';
     });
     h += '</div>';
     box.innerHTML = h;
@@ -975,26 +987,26 @@
       toast(S.prefs.shuffle ? '已开启乱序出题' : '已关闭乱序出题');
     },
     'start-all': function () {
-      startPractice(idsOf(function (q, i) { return !(S.rec[i] && S.rec[i].a); }).concat(
-        idsOf(function (q, i) { return !!(S.rec[i] && S.rec[i].a); })
-      ), '全部题目');
+      startPractice(FULL_IDS.filter(function (id) { return !(S.rec[id] && S.rec[id].a); }).concat(
+        FULL_IDS.filter(function (id) { return !!(S.rec[id] && S.rec[id].a); })
+      ), '全部题目 · 离线去重题库');
     },
-    'shuffle-all': function () { startPractice(allIds(), '乱序 · 全库'); },
+    'shuffle-all': function () { startPractice(allIds(), '乱序 · 全库 · 离线去重题库'); },
     'sec': function (el) {
       var sec = +el.getAttribute('data-sec');
-      startPractice(idsOf(function (q) { return q.s === sec; }), SEC_NAME[sec] + '专项');
+      startPractice(idsOf(function (q, id) { return id < CHAPTER_TOTAL && q.s === sec; }), SEC_NAME[sec] + '专项');
     },
     'chap': function (el) {
       var ci = +el.getAttribute('data-ci');
-      startPractice(idsOf(function (q) { return q.c === ci; }), D.c[ci].n + ' · 全章');
+      startPractice(idsOf(function (q, id) { return id < CHAPTER_TOTAL && q.c === ci; }), D.c[ci].n + ' · 全章');
     },
     'open-q': function (el) {
       var qid = +el.getAttribute('data-qid');
       var q = D.q[qid];
-      startPractice([qid], D.c[q.c].n + ' · 单题');
+      startPractice([qid], chapterName(q) + ' · 单题');
     },
     'redo-wrong': function () {
-      var title = wrongChapter < 0 ? '错题重做' : D.c[wrongChapter].n + ' · 错题重做';
+      var title = wrongChapter < 0 ? '错题重做' : WRONG_CHAPTERS[wrongChapter].n + ' · 错题重做';
       startPractice(wrongIds(wrongChapter), title);
     },
     'filter-wrong': function (el) {
@@ -1021,7 +1033,7 @@
       rows.sort(function (a, b) { return a.acc - b.acc; });
       if (!rows.length) { toast('暂时没有明显薄弱的章节'); return; }
       var set = rows.slice(0, 3).map(function (r) { return r.ci; });
-      startPractice(idsOf(function (q) { return set.indexOf(q.c) >= 0; }), '薄弱章节专项');
+      startPractice(idsOf(function (q, id) { return id < CHAPTER_TOTAL && set.indexOf(q.c) >= 0; }), '薄弱章节专项');
     },
     'drill-star': function () {
       var ids = [];

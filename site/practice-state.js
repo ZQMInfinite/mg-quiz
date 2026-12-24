@@ -5,6 +5,8 @@
   var titles = {
     '全部题目': 'all',
     '乱序 · 全库': 'shuffle',
+    '全部题目 · 离线去重题库': 'all:offline-v1',
+    '乱序 · 全库 · 离线去重题库': 'shuffle:offline-v1',
     '判断专项': 'type:0',
     '单选专项': 'type:1',
     '多选专项': 'type:2',
@@ -14,7 +16,7 @@
     '搜题练习': 'search'
   };
   var bankKeys = new Set(Object.values(titles));
-  chapters.forEach(function (chapter) {
+  chapters.concat(['结束语 · 理论创新']).forEach(function (chapter) {
     bankKeys.add('chapter:' + chapter);
     bankKeys.add('wrong:' + chapter);
   });

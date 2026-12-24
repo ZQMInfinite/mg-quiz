@@ -16,8 +16,8 @@ const references = context.window.QB_EXPLANATIONS;
 test('all 955 source IDs have substantive generated reference explanations, including written questions', () => {
   const { byId, unique } = loadExplanations(raw);
   assert.equal(unique, 720);
-  assert.equal(Object.keys(references).length, 955);
-  assert.deepEqual(Object.keys(references).sort(), raw.map(row => row.id).sort());
+  assert.equal(Object.keys(references).length, 955 + 765);
+  assert.deepEqual(Object.keys(references).filter(id => !id.startsWith('offline:')).sort(), raw.map(row => row.id).sort());
   for (const question of [...data.q, ...data.w]) {
     const text = references[question.sourceId];
     assert.equal(typeof text, 'string');

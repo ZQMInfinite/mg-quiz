@@ -39,9 +39,17 @@ for (const row of source) {
 }
 const c = names.map((name, i) => ({ n: name, t: counts[i].reduce((a, b) => a + b, 0),
   s: counts[i].flatMap((n, s) => n ? [{ k: labels[s], n }] : []), w: written.filter(row => row.c === i).length }));
-fs.writeFileSync(path.join(root, 'site/data.js'), 'window.QB=' + JSON.stringify({ c, q, w: written, totalSource: source.length }) + ';\n');
+const { buildFullBank } = require('./full-bank.cjs');
+const offline = JSON.parse(fs.readFileSync(path.join(root, '题库/离线版抽题源.json'), 'utf8'));
+const extra = JSON.parse(fs.readFileSync(path.join(__dirname, 'offline-explanations.json'), 'utf8'));
+const full = buildFullBank(offline, source, reference, extra);
+Object.assign(reference, full.explanations);
+fs.writeFileSync(path.join(root, 'site/data.js'), 'window.QB=' + JSON.stringify({ c, q, w: written, totalSource: source.length,
+  f: full.questions, fc: full.chapters, fullSource: full.summary }) + ';\n');
 fs.writeFileSync(path.join(root, 'site/explanations.js'), 'window.QB_EXPLANATIONS=' + JSON.stringify(reference) + ';\n');
 fs.writeFileSync(path.join(root, 'site/chapters.json'), JSON.stringify(names, null, 2) + '\n');
+fs.writeFileSync(path.join(root, '题库/离线版去重统计.json'), JSON.stringify({ ...full.summary, duplicates: full.duplicates }, null, 2) + '\n');
 console.log(JSON.stringify({ chapters: c.length, objective: q.length, written: written.length, originalAnalysis: q.filter(row => row.x).length,
   referenceExplanations: Object.keys(reference).length, uniqueExplanations: explanations.unique,
+  fullBank: full.summary,
   types: labels.map((name, s) => ({ name, count: q.filter(row => row.s === s).length })) }));

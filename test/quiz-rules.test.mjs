@@ -9,20 +9,26 @@ const Rules = require('../site/quiz-rules');
 const { sanitize, mergeState } = require('../lib/state');
 const context = { window: {} };
 vm.runInNewContext(fs.readFileSync(new URL('../site/data.js', import.meta.url), 'utf8'), context);
-const data = JSON.parse(JSON.stringify(context.window.QB));
+const original = JSON.parse(JSON.stringify(context.window.QB));
+const fullIds = original.f.map((_, index) => original.q.length + index);
+const data = { ...original, q: original.q.concat(original.f) };
 
-function pools(chapters = data.c.map((_, i) => i)) {
-  return [0, 1, 2].map(type => chapters.map(chapter => data.q.flatMap((q, id) => q.s === type && q.c === chapter ? [id] : [])));
+function pools(chapters = data.fc.map((_, i) => i)) {
+  return [0, 1, 2].map(type => chapters.map(chapter => fullIds.filter(id => data.q[id].s === type && data.q[id].c === chapter)));
 }
 
 test('exam always draws 30 single, 20 multiple, 30 judgment questions from selected chapters', () => {
-  for (const chapters of [undefined, [2], [0, 1], [3, 5, 8]]) {
+  for (const chapters of [undefined, [2, 3], [0, 1], [3, 5, 8]]) {
     const groups = pools(chapters);
     const original = JSON.stringify(groups);
     for (const random of [() => 0, () => 0.999, Math.random]) {
       const queue = Rules.drawExam(groups, random);
       assert.equal(queue.length, 80);
       assert.equal(new Set(queue).size, 80);
+      assert.ok(queue.every(id => fullIds.includes(id)), 'exam must only use the offline bank');
+      assert.ok(queue.slice(0, 30).every(id => data.q[id].s === 1));
+      assert.ok(queue.slice(30, 50).every(id => data.q[id].s === 2));
+      assert.ok(queue.slice(50).every(id => data.q[id].s === 0));
       assert.deepEqual([0, 1, 2].map(type => queue.filter(id => data.q[id].s === type).length), [30, 30, 20]);
       if (chapters) assert.ok(queue.every(id => chapters.includes(data.q[id].c)));
     }
@@ -34,7 +40,7 @@ test('exam always draws 30 single, 20 multiple, 30 judgment questions from selec
 });
 
 test('shuffled option orders are permutations, stable through sync, and differ across rounds', () => {
-  for (const mode of [{ exam: true }, { bank: 'shuffle' }, { title: '乱序 · 全库' }]) {
+  for (const mode of [{ exam: true }, { bank: 'shuffle' }, { title: '乱序 · 全库' }, { bank: 'shuffle:offline-v1' }]) {
     const session = { ...mode, queue: data.q.map((_, id) => id), started: 1800000000123 };
     const synced = sanitize({ sess: session }).sess;
     let changed = 0, nextRoundChanged = 0;
