@@ -1,6 +1,7 @@
 (function () {
   'use strict';
 
+  var Special = typeof module === 'object' && module.exports ? require('./special-bank') : window.MGSpecial;
   var chapters = typeof module === 'object' && module.exports ? require('./chapters.json') : window.QB.c.map(function (chapter) { return chapter.n; });
   var titles = {
     '全部题目': 'all',
@@ -23,7 +24,7 @@
 
   function bankOf(session) {
     if (!session || session.exam) return null;
-    if (bankKeys.has(session.bank)) return session.bank;
+    if (bankKeys.has(session.bank) || Special.isBankKey(session.bank)) return session.bank;
     if (Object.prototype.hasOwnProperty.call(titles, session.title)) return titles[session.title];
     // 旧版本只保存了练习标题，靠它找回还能识别的那一轮。
     var parts = String(session.title || '').split(' · ');
@@ -46,7 +47,7 @@
     states.forEach(function (state) {
       Object.keys(state.banks || {}).forEach(function (key) {
         var session = state.banks[key];
-        if (bankKeys.has(key) && bankOf(session) === key) banks[key] = latest(banks[key], session);
+        if ((bankKeys.has(key) || Special.isBankKey(key)) && bankOf(session) === key) banks[key] = latest(banks[key], session);
       });
       var key = bankOf(state.sess);
       if (key) banks[key] = latest(banks[key], state.sess);

@@ -4,6 +4,11 @@
   var D = window.QB;
   var Practice = window.JGPractice;
   var Rules = window.MGQuizRules;
+  var Special = window.MGSpecial;
+  var specialFilter = { scope: 'core', category: 'all', method: 'all' };
+  var SPECIAL_ENTRIES = D.special.entries;
+  var SPECIAL_BY_ID = {};
+  SPECIAL_ENTRIES.forEach(function (entry) { SPECIAL_BY_ID[entry.qid] = entry; });
   var CHAPTER_TOTAL = D.q.length;
   var FULL_IDS = D.f.map(function (_, index) { return CHAPTER_TOTAL + index; });
   var FULL_SET = new Set(FULL_IDS);
@@ -99,6 +104,7 @@
   }
   var profile = activeProfile();
   var S = readState(profile) || defaultStore();
+  specialFilter = Special.filterFromBank(S.sess && S.sess.bank) || specialFilter;
   var savedSession = JSON.stringify(S.sess);
   function persist() {
     try { localStorage.setItem(storageKey(profile), JSON.stringify(S)); } catch (e) {}
@@ -156,7 +162,7 @@
   function parseHash() {
     var h = (location.hash || '#/home').replace(/^#\/?/, '');
     if (h.indexOf('practice') === 0) return 'practice';
-    if (['home', 'wrong', 'exam', 'stats', 'search', 'written'].indexOf(h) >= 0) return h;
+    if (['home', 'wrong', 'exam', 'stats', 'search', 'written', 'special'].indexOf(h) >= 0) return h;
     return 'home';
   }
 
@@ -190,6 +196,7 @@
     else if (r === 'stats') renderStats();
     else if (r === 'search') renderSearch();
     else if (r === 'written') renderWritten();
+    else if (r === 'special') renderSpecial();
     if (!keepScroll) window.scrollTo(0, 0);
   }
 
@@ -263,6 +270,7 @@
     h += statCard(st.wrong + '', '待复习错题');
     h += statCard(st.streak + '<em>天</em>', '连续打卡');
     h += '</div>';
+    h += '<a class="special-entry card" href="#/special"><div><span class="special-eyebrow">专题题库</span><b>重要会议与文献专项</b><p>6 类内容 · 5 种考法 · ' + D.special.core + ' 道核心考点，另有 ' + D.special.background + ' 道背景引用</p></div><span>进入专项 →</span></a>';
 
     h += '<div class="section-title"><h3>全库练习</h3><span>离线题库去重 · ' + TOTAL + ' 道客观题</span></div><div class="chips bank-entries">';
     h += bankButton('start-all', '', '刷全库', FULL_ALL_BANK, TOTAL);
@@ -338,11 +346,11 @@
     for (var i = 0; i < D.q.length; i++) if (pred(D.q[i], i)) a.push(i);
     return a;
   }
-  function startPractice(ids, title) {
-    var key = Practice.bankOf({ title: title });
+  function startPractice(ids, title, bank) {
+    var key = Practice.bankOf({ title: title, bank: bank });
     var saved = S.banks[key];
-    var fixedBank = key === FULL_ALL_BANK || key === FULL_SHUFFLE_BANK || /^(chapter|type):/.test(key || '');
-    var sameSearch = key !== 'search' || (saved && saved.queue.length === ids.length &&
+    var fixedBank = key === FULL_ALL_BANK || key === FULL_SHUFFLE_BANK || Special.isBankKey(key) || /^(chapter|type):/.test(key || '');
+    var sameSearch = (key !== 'search' && !Special.isBankKey(key)) || (saved && saved.queue.length === ids.length &&
       ids.every(function (id) { return saved.queue.includes(id); }));
     if (saved && sameSearch && (!saved.finished || fixedBank)) {
       openSession(saved);
@@ -352,7 +360,7 @@
     if (!ids.length) { toast('这里还没有题目'); return; }
     var queue = ids;
     if (key === FULL_SHUFFLE_BANK || S.prefs.shuffle) queue = shuffle(ids.slice());
-    newSession({ queue: queue, title: title, instant: S.prefs.instant });
+    newSession({ queue: queue, title: title, bank: key, instant: S.prefs.instant });
     go('#/practice');
   }
 
@@ -388,6 +396,7 @@
     h += '<div class="card q-card">';
     h += '<p class="q-stem">' + stemHtml(q, qid) + '</p>';
     h += questionFigures(q, false);
+    if (isSpecialSession(s) && SPECIAL_BY_ID[qid]) h += specialTags(SPECIAL_BY_ID[qid]);
     h += '<div class="opts" data-qid="' + qid + '">';
     Rules.optionOrder(q, s).forEach(function (oi, displayIndex) {
       var cls = 'opt';
@@ -412,6 +421,7 @@
       var explanation = explanationOf(q);
       if (explanation) h += '<div class="qfix"><b>参考解析</b><p>' + esc(explanation) + '</p></div>';
       else h += '<p class="q-source-note">解析暂未加载，请联网刷新。以上答案按导入题库展示。</p>';
+      if (isSpecialSession(s) && SPECIAL_BY_ID[qid]) h += '<p class="q-source-note">关联会议 / 文献：' + esc(SPECIAL_BY_ID[qid].subjects) + '</p>';
     } else {
       h += '<p class="q-hint">' + (instant ? (q.s === 2 ? '多选题：选择所有正确项后点「提交」' : '选择后立即判题') : '交卷时统一判分，可以先跳题再回来改') + '</p>';
     }
@@ -613,7 +623,7 @@
     h += '<div class="result-sub">' + esc(s.title) + ' · 用时 ' + fmtTime(s.usedSec || 0) + '</div>';
     if (s.exam && s.scoring === 'weighted-v1') h += '<p class="q-source-note">满分 ' + result.maxScore + ' 分 · 单选、判断每题 1 分，多选每题 2 分，全部选对得分</p>';
     h += '<div class="result-grid"><div><b>' + right + '</b><span>答对</span></div><div><b>' + (s.wrongN || 0) + '</b><span>答错</span></div><div><b>' + (s.blank || 0) + '</b><span>未作答</span></div></div>';
-    h += '<div class="btn-row" style="justify-content:center;margin-top:20px"><button class="btn primary" data-act="again">' + (s.exam ? '再考一次' : '重做这套') + '</button><button class="btn" data-act="go-wrong">去错题本</button><button class="btn ghost" data-act="exit">回首页</button></div></div>';
+    h += '<div class="btn-row" style="justify-content:center;margin-top:20px"><button class="btn primary" data-act="again">' + (s.exam ? '再考一次' : '重做这套') + '</button><button class="btn" data-act="go-wrong">去错题本</button><button class="btn ghost" data-act="exit">' + (isSpecialSession(s) ? '返回专项' : '回首页') + '</button></div></div>';
 
     h += '<div class="section-title" style="margin-top:26px"><h3>逐题回顾</h3><span>' + total + ' 题</span></div><div class="review-list">';
     s.queue.forEach(function (qid, i) {
@@ -923,11 +933,83 @@
     return t.replace(/_{2,}/g, '<u class="blank"></u>');
   }
 
+  /* ---------------- 会议与文献专项 ---------------- */
+  function specialLabel(items, id, fallback) {
+    var found = items.find(function (item) { return item.id === id; });
+    return found ? found.name : fallback;
+  }
+  function isSpecialSession(session) {
+    return session && (Special.isBankKey(session.bank) || session.title === '会议与文献 · 单题');
+  }
+  function specialTags(entry) {
+    return '<div class="special-tags"><span class="special-scope">' + (entry.scope === 'core' ? '核心考点' : '背景引用') + '</span>' +
+      entry.categories.map(function (key) { return '<span>' + esc(specialLabel(Special.categories, key, key)) + '</span>'; }).join('') +
+      entry.methods.map(function (key) { return '<small>' + esc(specialLabel(Special.methods, key, key)) + '</small>'; }).join('') + '</div>';
+  }
+  function specialFilterButton(field, value, label, count, active, extraClass) {
+    return '<button type="button" class="' + (extraClass || 'chip') + (active ? ' on' : '') + '" data-act="special-filter" data-field="' + field +
+      '" data-value="' + value + '" aria-pressed="' + active + '">' + esc(label) + ' <small>' + count + '</small></button>';
+  }
+  function renderSpecial() {
+    var entries = Special.select(SPECIAL_ENTRIES, specialFilter);
+    var key = Special.bankKey(specialFilter);
+    var saved = S.banks[key];
+    var same = saved && saved.queue.length === entries.length && entries.every(function (entry) { return saved.queue.indexOf(entry.qid) >= 0; });
+    var done = entries.filter(function (entry) { return S.rec[entry.qid] && S.rec[entry.qid].a; }).length;
+    var h = '<div class="page-head"><div><h1>重要会议与文献专项</h1><p>' + D.special.core + ' 道核心考点 · ' + D.special.background + ' 道背景引用 · 全部 ' + D.special.total + ' 题已去重</p></div></div>';
+    h += '<div class="special-notice">先练“哪次会议、哪篇著作”及其主要内容，再用背景引用题巩固理论。同一道题可以属于多类，刷全部时只出现一次。</div>';
+    h += '<section class="card special-panel"><div class="field"><label>题目范围</label><div class="chips" role="group" aria-label="题目范围">';
+    Special.scopes.forEach(function (scope) {
+      var count = Special.select(SPECIAL_ENTRIES, { scope: scope.id, category: specialFilter.category, method: specialFilter.method }).length;
+      h += specialFilterButton('scope', scope.id, scope.name, count, scope.id === specialFilter.scope);
+    });
+    h += '</div><p class="special-help">核心考点直接考会议、文献及其内容；背景引用题主要考相关理论。</p></div>';
+    h += '<div class="field"><label>内容分类</label><div class="chips special-all-category">' +
+      specialFilterButton('category', 'all', '全部类别', Special.select(SPECIAL_ENTRIES, { scope: specialFilter.scope, method: specialFilter.method }).length, specialFilter.category === 'all') + '</div>';
+    h += '<div class="special-category-grid" role="group" aria-label="内容分类">';
+    Special.categories.forEach(function (category, index) {
+      var count = Special.select(SPECIAL_ENTRIES, { scope: specialFilter.scope, category: category.id, method: specialFilter.method }).length;
+      h += '<button type="button" class="special-category' + (specialFilter.category === category.id ? ' on' : '') + '" data-act="special-filter" data-field="category" data-value="' + category.id +
+        '" aria-pressed="' + (specialFilter.category === category.id) + '"><span class="special-category-number">0' + (index + 1) + '</span><b>' + esc(category.name) + '</b><small>' + esc(category.hint) + '</small><span class="special-category-count">' + count + ' 题</span></button>';
+    });
+    h += '</div></div><div class="field"><label>考法筛选</label><div class="chips" role="group" aria-label="考法筛选">' +
+      specialFilterButton('method', 'all', '全部考法', Special.select(SPECIAL_ENTRIES, { scope: specialFilter.scope, category: specialFilter.category }).length, specialFilter.method === 'all');
+    Special.methods.forEach(function (method) {
+      var count = Special.select(SPECIAL_ENTRIES, { scope: specialFilter.scope, category: specialFilter.category, method: method.id }).length;
+      h += specialFilterButton('method', method.id, method.name, count, method.id === specialFilter.method);
+    });
+    h += '</div></div><div class="special-start"><div><b>本次筛选 ' + entries.length + ' 题</b><p>已练 ' + done + ' / ' + entries.length + ' 题' + (same && !saved.finished ? ' · 续做第 ' + (saved.i + 1) + ' 题' : '') + '</p></div>' +
+      '<button class="btn primary" data-act="special-start"' + (entries.length ? '' : ' disabled') + '>' + (same ? (saved.finished ? '再刷一轮' : '继续练习') : '开始练习') + '</button></div></section>';
+    if (entries.length) {
+      h += '<details class="special-preview"><summary>查看本次题目（' + entries.length + ' 题）</summary><div class="special-question-list">';
+      entries.forEach(function (entry, index) {
+        var q = D.q[entry.qid];
+        h += '<article class="card special-question"><div class="special-question-head"><b>' + (index + 1) + ' · ' + SEC_NAME[q.s] + '</b><button class="btn ghost" data-act="special-open" data-qid="' + entry.qid + '">练习此题</button></div><p>' + esc(q.q) + '</p>' + specialTags(entry) + '</article>';
+      });
+      h += '</div></details>';
+    } else h += '<div class="empty"><b>当前组合没有题目</b><p>可以切换类别、考法或题目范围。</p></div>';
+    $('#view-special').innerHTML = h;
+  }
+  function startSpecial() {
+    var entries = Special.select(SPECIAL_ENTRIES, specialFilter);
+    if (!entries.length) return;
+    var ids = entries.map(function (entry) { return entry.qid; });
+    var key = Special.bankKey(specialFilter);
+    var title = '会议与文献 · ' + specialLabel(Special.categories, specialFilter.category, '全部类别') + ' · ' +
+      specialLabel(Special.methods, specialFilter.method, '全部考法') + ' · ' + specialLabel(Special.scopes, specialFilter.scope, '核心考点');
+    if (S.banks[key] && S.banks[key].finished) {
+      newSession({ queue: S.prefs.shuffle ? shuffle(ids) : ids, bank: key, title: title, instant: S.prefs.instant });
+      go('#/practice');
+    } else startPractice(ids, title, key);
+  }
+
   /* ---------------- 事件 ---------------- */
   var actions = {
     'exit': function () {
       closeSheet();
-      go('#/home');
+      var special = isSpecialSession(S.sess);
+      if (special) specialFilter = Special.filterFromBank(S.sess.bank) || specialFilter;
+      go(special ? '#/special' : '#/home');
     },
     'prev': function () { gotoQ(S.sess.i - 1); },
     'next': function () { gotoQ(S.sess.i + 1); },
@@ -959,7 +1041,7 @@
       if (s.exam) { startExam(); return; }
       var ids = s.queue.slice();
       var title = s.title;
-      newSession({ queue: ids, title: title, exam: s.exam, instant: s.instant, limit: s.limit });
+      newSession({ queue: ids, title: title, bank: s.bank, exam: s.exam, instant: s.instant, limit: s.limit });
       renderPractice();
     },
     'go-wrong': function () { go('#/wrong'); },
@@ -976,7 +1058,7 @@
       if (s.finished) {
         if (s.exam) { startExam(); return; }
         // 上次已交卷，重新开一轮同样的题，而不是停在成绩页
-        newSession({ queue: s.queue.slice(), title: s.title, exam: s.exam, instant: s.exam ? false : S.prefs.instant, limit: s.limit });
+        newSession({ queue: s.queue.slice(), title: s.title, bank: s.bank, exam: s.exam, instant: s.exam ? false : S.prefs.instant, limit: s.limit });
       }
       go('#/practice');
     },
@@ -1047,6 +1129,22 @@
         return kws.every(function (k) { return hay.indexOf(k) >= 0; });
       });
       startPractice(ids, '搜题练习');
+    },
+    'special-filter': function (el) {
+      var field = el.getAttribute('data-field'), value = el.getAttribute('data-value');
+      if (['scope', 'category', 'method'].indexOf(field) < 0) return;
+      var next = Object.assign({}, specialFilter);
+      next[field] = value;
+      if (!Special.isBankKey(Special.bankKey(next))) return;
+      specialFilter = next;
+      renderSpecial();
+    },
+    'special-start': startSpecial,
+    'special-open': function (el) {
+      var id = Number(el.getAttribute('data-qid'));
+      if (!SPECIAL_BY_ID[id]) return;
+      newSession({ queue: [id], title: '会议与文献 · 单题', instant: S.prefs.instant });
+      go('#/practice');
     },
     'toggle-ch': function (el) {
       var ci = +el.getAttribute('data-ci');

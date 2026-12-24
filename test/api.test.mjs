@@ -157,6 +157,22 @@ test('accounts and concurrent progress sync', async (t) => {
     assert.equal(other.rec[1712].a, 1);
   });
 
+  await t.test('special category and method progress sync independently of the full bank', async () => {
+    const core = { bank: 'special:v1:core:all:all', title: '会议与文献 · 全部类别', queue: [948, 955],
+      started: 1100, opened: 1100, updated: 1101, i: 1, ans: { 948: [2] } };
+    const speech = { bank: 'special:v1:core:speech:identity', title: '会议与文献 · 重要报告、讲话与谈话', queue: [948],
+      started: 1200, opened: 1200, updated: 1201, i: 0, ans: { 948: [2] } };
+    await put(first.token, { sess: core });
+    await put(second.token, { sess: speech });
+    const saved = (await api('me', { token: first.token })).data;
+    assert.equal(saved.sess.bank, speech.bank);
+    assert.equal(saved.banks[core.bank].i, 1);
+    assert.deepEqual(saved.banks[core.bank].ans[948], [2]);
+    assert.equal(saved.banks[speech.bank].queue.length, 1);
+    assert.equal(saved.banks['all:offline-v1'].i, 764);
+    assert.equal(saved.banks['chapter:马克思主义中国化时代化的历史进程与理论成果'].started, 700);
+  });
+
   await api('logout', { method: 'POST', token: first.token });
   await api('me', { token: first.token, status: 401 });
   assert.equal((await api('me', { token: second.token })).data.rec[1].a, 4);
