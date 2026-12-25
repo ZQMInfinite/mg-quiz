@@ -469,6 +469,10 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .special-fact-list > li::marker { color: var(--brand); font-weight: 600; }
 .special-fact-list p { margin: 0; }
 .special-fact-list b { font-weight: 650; }
+.special-fact-points { display: grid; gap: 10px; margin-top: 8px; }
+.special-fact-points > p { display: flex; align-items: baseline; gap: 9px; }
+.special-fact-number { flex: none; color: var(--brand); font-weight: 600; }
+.special-fact-points > p > span:last-child { min-width: 0; }
 @media (max-width: 600px) {
   .special-notes-filters { padding: 16px; }
   .special-fact-list { padding: 2px 16px 2px 37px; }

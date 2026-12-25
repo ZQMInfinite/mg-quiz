@@ -1,7 +1,8 @@
 (function () {
   'use strict';
-  // Each fact is curated from a named correct option, not a topic mentioned in a question stem.
-  // Sources are [offline source question ID, correct option letter]; they are used for validation only.
+  // One fact per distinct source question; named correct options are the default.
+  // Explicitly curated judgment corrections retain the correct meeting and explain the false attribution.
+  // Sources are [offline source question ID, correct option letter].
   var entries = [
   {
     "id": "congress-7",
@@ -46,6 +47,29 @@
     ]
   },
   {
+    "id": "congress-12",
+    "title": "党的十二大",
+    "categories": [
+      "congress"
+    ],
+    "optionNames": [
+      "党的十二大",
+      "十二大"
+    ],
+    "points": [
+      {
+        "text": "明确把对外开放作为基本国策；判断题把会议写成“党的十一届三中全会”，应判错误，正确会议是党的十二大",
+        "sources": [
+          [
+            710,
+            "B"
+          ]
+        ],
+        "kind": "judgment-correction"
+      }
+    ]
+  },
+  {
     "id": "congress-13",
     "title": "党的十三大",
     "categories": [
@@ -63,6 +87,16 @@
             "B"
           ]
         ]
+      },
+      {
+        "text": "第一次对中国特色社会主义理论进行比较系统的概括，标志着邓小平理论轮廓的形成；判断题把会议写成“党的十二大”，应判错误，正确会议是党的十三大",
+        "sources": [
+          [
+            690,
+            "B"
+          ]
+        ],
+        "kind": "judgment-correction"
       }
     ]
   },
@@ -98,7 +132,7 @@
     ],
     "points": [
       {
-        "text": "正式提出“邓小平理论”这一概念，阐述其历史地位和指导意义",
+        "text": "1997年正式提出“邓小平理论”这一概念，深刻阐述其历史地位和指导意义，进一步论述邓小平对这一理论的创立作出的独创性贡献",
         "sources": [
           [
             24,
@@ -107,7 +141,7 @@
         ]
       },
       {
-        "text": "确立党在社会主义初级阶段的基本纲领",
+        "text": "确立了党在社会主义初级阶段的基本纲领",
         "sources": [
           [
             247,
@@ -137,12 +171,17 @@
     ],
     "points": [
       {
-        "text": "将“三个代表”重要思想同马克思列宁主义、毛泽东思想和邓小平理论一道，确立为党必须长期坚持的指导思想，并写入党章",
+        "text": "2002年11月，将“三个代表”重要思想同马克思列宁主义、毛泽东思想和邓小平理论一道，确立为党必须长期坚持的指导思想，并写入党章，实现党的指导思想的又一次与时俱进",
         "sources": [
           [
             8,
             "B"
-          ],
+          ]
+        ]
+      },
+      {
+        "text": "将“三个代表”重要思想写入党章；“三个代表”重要思想是党和国家必须长期坚持的指导思想",
+        "sources": [
           [
             175,
             "C"
@@ -162,7 +201,7 @@
     ],
     "points": [
       {
-        "text": "把科学发展观写入党章",
+        "text": "把科学发展观写入党章，科学发展观进一步走向成熟",
         "sources": [
           [
             182,
@@ -171,7 +210,7 @@
         ]
       },
       {
-        "text": "把“和谐”与“富强、民主、文明”一起写入基本路线",
+        "text": "把“和谐”与“富强、民主、文明”一起写入了基本路线",
         "sources": [
           [
             251,
@@ -213,7 +252,7 @@
     ],
     "points": [
       {
-        "text": "提出把我国建设成为富强民主文明和谐美丽的社会主义现代化强国",
+        "text": "提出“为把我国建设成为富强民主文明和谐美丽的社会主义现代化强国而奋斗”",
         "sources": [
           [
             190,
@@ -222,13 +261,23 @@
         ]
       },
       {
-        "text": "把习近平新时代中国特色社会主义思想确立为党必须长期坚持的指导思想，并写入党章",
+        "text": "2017年，把习近平新时代中国特色社会主义思想确立为党必须长期坚持的指导思想，并庄严地写入党章，实现党的指导思想的与时俱进",
         "sources": [
           [
             277,
             "C"
           ]
         ]
+      },
+      {
+        "text": "提出“为把我国建设成为富强民主文明和谐美丽的社会主义现代化强国而奋斗”；判断题把会议写成“党的十八大”，应判错误，正确会议是党的十九大",
+        "sources": [
+          [
+            624,
+            "B"
+          ]
+        ],
+        "kind": "judgment-correction"
       }
     ]
   },
@@ -243,7 +292,7 @@
     ],
     "points": [
       {
-        "text": "1938年11月，毛泽东指出，中国革命不是先占城市后取乡村，而要走相反的道路",
+        "text": "1938年11月，毛泽东指出，共产党的任务不是经过长期合法斗争以进入起义和战争，也不是先占城市后取乡村，而是走相反的道路",
         "sources": [
           [
             283,
@@ -315,12 +364,17 @@
     ],
     "points": [
       {
-        "text": "开始确立以毛泽东为主要代表的马克思主义正确路线在党中央的领导地位，开启党独立自主解决中国革命实际问题的新阶段",
+        "text": "逐步确立毛泽东在党中央和红军的领导地位，开始确立以毛泽东为主要代表的马克思主义正确路线在党中央的领导地位，开启党独立自主解决中国革命实际问题的新阶段",
         "sources": [
           [
             63,
             "B"
-          ],
+          ]
+        ]
+      },
+      {
+        "text": "开始确立以毛泽东为主要代表的马克思主义正确路线在党中央的领导地位，开始形成以毛泽东为核心的党的第一代中央领导集体，开启党独立自主解决中国革命实际问题的新阶段",
+        "sources": [
           [
             273,
             "A"
@@ -361,7 +415,7 @@
     ],
     "points": [
       {
-        "text": "2018年通过宪法修正案，把习近平新时代中国特色社会主义思想载入宪法",
+        "text": "2018年通过宪法修正案，把习近平新时代中国特色社会主义思想载入宪法，实现国家指导思想的与时俱进",
         "sources": [
           [
             330,
@@ -382,7 +436,7 @@
     ],
     "points": [
       {
-        "text": "是我国社会主义改造完成后、工作重心由革命转向建设时，党认识和处理社会主义社会矛盾的背景之一",
+        "text": "是我国社会主义改造完成以后、全党和全国工作重心由革命转向建设时，党认识和处理社会主义社会矛盾的背景之一",
         "sources": [
           [
             408,
@@ -519,12 +573,17 @@
         ]
       },
       {
-        "text": "是毛泽东思想初步形成的重要文章，不属于多方面展开而趋于成熟阶段的代表著作",
+        "text": "标志着毛泽东思想初步形成的重要文章之一",
         "sources": [
           [
             333,
             "C"
-          ],
+          ]
+        ]
+      },
+      {
+        "text": "不属于毛泽东思想得到多方面展开而趋于成熟阶段的著作",
+        "sources": [
           [
             307,
             "A"
@@ -571,12 +630,17 @@
         ]
       },
       {
-        "text": "是毛泽东思想初步形成时期的重要著作，不属于成熟阶段的代表著作",
+        "text": "标志着毛泽东思想初步形成的重要文章之一",
         "sources": [
           [
             333,
             "D"
-          ],
+          ]
+        ]
+      },
+      {
+        "text": "不属于毛泽东思想成熟阶段的著作",
+        "sources": [
           [
             231,
             "B"
@@ -660,7 +724,7 @@
     ],
     "points": [
       {
-        "text": "明确提出以苏为鉴，独立自主地探索适合中国情况的社会主义建设道路",
+        "text": "毛泽东明确提出以苏为鉴，独立自主地探索适合中国情况的社会主义建设道路",
         "sources": [
           [
             89,
@@ -711,7 +775,7 @@
     ],
     "points": [
       {
-        "text": "1945年刘少奇在党的七大上所作的报告，对马克思主义中国化作进一步阐述，指出毛泽东思想是“中国化的马克思主义”",
+        "text": "1945年刘少奇在党的七大上代表党中央所作的报告，对马克思主义中国化从理论上作了进一步阐述，并指出毛泽东思想是“中国化的马克思主义”",
         "sources": [
           [
             143,
@@ -763,7 +827,7 @@
         ]
       },
       {
-        "text": "邓小平在其中对社会主义本质作出总结性的理论概括",
+        "text": "1992年初，邓小平在南方谈话中对社会主义本质作出了总结性的理论概括",
         "sources": [
           [
             348,
@@ -805,7 +869,7 @@
     ],
     "points": [
       {
-        "text": "概括毛泽东思想活的灵魂的三个基本方面：实事求是、群众路线、独立自主",
+        "text": "指出毛泽东思想的活的灵魂，是贯串其各个组成部分的立场、观点和方法，包括实事求是、群众路线、独立自主三个基本方面",
         "sources": [
           [
             96,
@@ -849,8 +913,9 @@
 function supports(entry, point, questionById) {
   return point.sources.length > 0 && point.sources.every(function (source) {
     var q = questionById[source[0]];
-    return q && q.s !== 0 && q.a.indexOf(source[1]) >= 0 &&
-      entry.optionNames.indexOf(q.o[source[1].charCodeAt(0) - 65]) >= 0;
+    if (!q || q.a.indexOf(source[1]) < 0) return false;
+    if (point.kind === 'judgment-correction') return q.s === 0 && source[1] === 'B';
+    return q.s !== 0 && entry.optionNames.indexOf(q.o[source[1].charCodeAt(0) - 65]) >= 0;
   });
 }
 function select(filter, questionById) {
@@ -859,14 +924,18 @@ function select(filter, questionById) {
   return entries.filter(function (entry) {
     return !filter.category || filter.category === 'all' || entry.categories.indexOf(filter.category) >= 0;
   }).map(function (entry) {
-    var points = entry.points.filter(function (point) {
-      var text = (entry.title + ' ' + point.text).toLowerCase();
-      return supports(entry, point, questionById) && words.every(function (word) { return text.indexOf(word) >= 0; });
-    }).map(function (point) { return { text: point.text, sources: point.sources.map(function (source) { return source.slice(); }) }; });
-    return { id: entry.id, title: entry.title, categories: entry.categories.slice(), points: points };
-  }).filter(function (entry) { return entry.points.length > 0; });
+    var points = entry.points.filter(function (point) { return supports(entry, point, questionById); }).map(function (point) {
+      var copy = {text:point.text,sources:point.sources.map(function (source) { return source.slice(); })};
+      if (point.kind) copy.kind = point.kind;
+      return copy;
+    });
+    return {id:entry.id,title:entry.title,categories:entry.categories.slice(),points:points};
+  }).filter(function (entry) {
+    var text = [entry.title].concat(entry.points.map(function (point) { return point.text; })).join(' ').toLowerCase();
+    return entry.points.length > 0 && words.every(function (word) { return text.indexOf(word) >= 0; });
+  });
 }
-  var notes = { scope: 'correct-option-facts', entries: entries, supports: supports, select: select };
+  var notes = {scope:'correct-option-facts',entries:entries,supports:supports,select:select};
   if (typeof module === 'object' && module.exports) module.exports = notes;
   else window.MGSpecialNotes = notes;
 })();

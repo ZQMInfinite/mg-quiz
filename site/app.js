@@ -1052,17 +1052,28 @@
   }
   function renderSpecialNotesResults() {
     var notes = SpecialNotes.select(specialNotesFilter, SPECIAL_QUESTION_CONTENT);
-    var h = '<div class="section-title special-notes-result-head"><h2>选项考点</h2><span>共 ' + notes.length + ' 项</span></div>';
+    var facts = notes.reduce(function (sum, note) { return sum + note.points.length; }, 0);
+    var h = '<div class="section-title special-notes-result-head"><h2>选项考点</h2><span>' + notes.length + ' 项 · ' + facts + ' 条</span></div>';
     if (!notes.length) return h + '<div class="empty"><b>没有匹配的考点</b><p>换个关键词，或切换到全部分类。</p></div>';
     h += '<ol class="card special-fact-list">';
     notes.forEach(function (note) {
-      h += '<li data-note-id="' + note.id + '"><p><b>' + esc(note.title) + '：</b>' +
-        note.points.map(function (point) { return esc(point.text); }).join('；') + '。</p></li>';
+      h += '<li data-note-id="' + note.id + '"><p><b>' + esc(note.title) + '：</b>';
+      if (note.points.length === 1) {
+        h += esc(note.points[0].text) + '。</p>';
+      } else {
+        h += '</p><div class="special-fact-points">';
+        note.points.forEach(function (point, index) {
+          var number = index < 20 ? String.fromCharCode(0x2460 + index) : '(' + (index + 1) + ')';
+          h += '<p data-fact-source="' + point.sources[0][0] + '"><span class="special-fact-number">' + number + '</span><span>' + esc(point.text) + '。</span></p>';
+        });
+        h += '</div>';
+      }
+      h += '</li>';
     });
     return h + '</ol>';
   }
   function renderSpecialNotes() {
-    var h = '<div class="special-notice">只整理会议、著作等名称作为正确选项时对应的考点；仅在题干中提到的名称不收录。</div>';
+    var h = '<div class="special-notice">以名称为正确选项的考点为主，补充会议易混判断题的正确结论。同一名称按不同题目分条编号，搜索命中后显示该名称的全部考点。</div>';
     h += '<section class="card special-notes-filters"><div class="chips" role="group" aria-label="选项考点分类">';
     [{ id: 'all', name: '全部分类' }].concat(Special.categories).forEach(function (category) {
       var active = specialNotesFilter.category === category.id;
