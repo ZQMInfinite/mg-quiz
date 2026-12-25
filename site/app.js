@@ -11,7 +11,7 @@
   var specialFilter = { scope: 'core', category: 'all', method: 'all' };
   var specialView = 'practice';
   var specialNotesFilter = { category: 'all', keyword: '' };
-  var specialNotesExpanded = false;
+  var specialNotesExpanded = true;
   var specialNotesActive = '';
   var SPECIAL_ENTRIES = D.special.entries;
   var SPECIAL_BY_ID = {};
@@ -28,6 +28,8 @@
   D.q.forEach(function (q) {
     if (q.s === 0 && !q.o) q.o = ['正确', '错误'];
   });
+  var SPECIAL_QUESTION_CONTENT = {};
+  SPECIAL_ENTRIES.forEach(function (entry) { SPECIAL_QUESTION_CONTENT[Number(entry.sourceId.slice(8))] = D.q[entry.qid]; });
   var TOTAL = FULL_IDS.length;
   var SEC_NAME = ['判断', '单选', '多选'];
   var SEC_CLASS = ['judge', 'single', 'multi'];
@@ -1054,43 +1056,40 @@
     return SPECIAL_ENTRIES.filter(function (entry) { return note.questions.indexOf(Number(entry.sourceId.slice(8))) >= 0; });
   }
   function renderSpecialNotesResults() {
-    var notes = SpecialNotes.select(specialNotesFilter);
-    var h = '<div class="section-title special-notes-result-head"><h2>知识点速记</h2><span>共 ' + notes.length + ' 条</span>' +
+    var notes = SpecialNotes.select(specialNotesFilter, SPECIAL_QUESTION_CONTENT);
+    var total = new Set([].concat.apply([], notes.map(function (note) { return note.questions; }))).size;
+    var h = '<div class="section-title special-notes-result-head"><h2>相关题目</h2><span>' + notes.length + ' 组 · ' + total + ' 道题</span>' +
       '<button class="btn ghost" data-act="notes-expand">' + (specialNotesExpanded ? '收起全部' : '展开全部') + '</button></div>';
-    if (!notes.length) return h + '<div class="empty"><b>没有匹配的知识点</b><p>换个关键词，或切换到全部分类。</p></div>';
+    if (!notes.length) return h + '<div class="empty"><b>没有匹配的题目</b><p>换个关键词，或切换到全部分类。</p></div>';
     h += '<div class="special-notes-list">';
     notes.forEach(function (note) {
       var questions = questionsForNote(note);
       h += '<details class="card special-note" data-note-id="' + note.id + '"' + (specialNotesExpanded || specialNotesActive === note.id ? ' open' : '') + '><summary>' +
-        '<span class="special-note-top"><b>' + esc(note.title) + '</b><small>' + esc(note.time) + '</small></span>' +
-        '<span class="special-note-key">' + esc(note.key) + '</span></summary><div class="special-note-body"><ul>' +
-        note.points.map(function (point) { return '<li>' + esc(point) + '</li>'; }).join('') + '</ul>' +
-        '<div class="special-note-trap"><b>易混提醒</b><p>' + esc(note.confusion) + '</p></div>';
-      h += '<details class="special-note-questions"><summary>查看相关专项题（' + questions.length + ' 道）</summary><ol>';
-      questions.forEach(function (entry) {
-        h += '<li><p>' + esc(D.q[entry.qid].q) + '</p><button class="btn ghost" data-act="notes-open-q" data-note-id="' + note.id + '" data-qid="' + entry.qid + '">练习此题</button></li>';
+        '<span class="special-note-top"><b>' + esc(note.title) + '</b><small>' + questions.length + ' 道相关题</small></span></summary><div class="special-note-body">';
+      questions.forEach(function (entry, index) {
+        var q = D.q[entry.qid];
+        h += '<article class="special-related-question" data-related-qid="' + entry.qid + '"><div class="special-related-head"><b>' + (index + 1) + ' · ' + SEC_NAME[q.s] + '</b>' +
+          '<button class="btn ghost" data-act="notes-open-q" data-note-id="' + note.id + '" data-qid="' + entry.qid + '">练习此题</button></div>' +
+          '<p class="special-related-stem">' + esc(q.q) + '</p>' + questionFigures(q, true) + '<ol class="special-related-options">' +
+          q.o.map(function (option, oi) { return '<li><b>' + letter(oi) + '.</b><span>' + esc(option) + '</span></li>'; }).join('') + '</ol>' +
+          '<details class="special-related-answer"><summary>查看答案与解析</summary><p>正确答案：<b>' + ansText(q) + '</b></p>' +
+          '<p>' + esc(explanationOf(q) || '解析暂未加载，请联网刷新。') + '</p></details></article>';
       });
-      h += '</ol></details></div></details>';
+      h += '</div></details>';
     });
     return h + '</div>';
   }
   function renderSpecialNotes() {
-    var h = '<div class="special-notice">只整理现有题库实际考查的知识点，共 <b>' + SpecialNotes.entries.length + ' 条总结</b>，关联覆盖 ' + D.special.total + ' 道专项题。未考查的著作介绍、完整目录和额外时间背景不扩展；每条可展开对应习题核对。</div>';
-    h += '<section class="card special-notes-filters"><div class="chips" role="group" aria-label="知识点分类">';
+    var h = '<div class="special-notice">按会议、著作和文件分组，直接查看题库中的 <b>' + D.special.total + ' 道相关原题</b>。答案与解析可展开查看，也可以点击“练习此题”作答。</div>';
+    h += '<section class="card special-notes-filters"><div class="chips" role="group" aria-label="相关题目分类">';
     [{ id: 'all', name: '全部分类' }].concat(Special.categories).forEach(function (category) {
       var active = specialNotesFilter.category === category.id;
-      var count = SpecialNotes.select({ category: category.id }).length;
-      h += '<button class="chip' + (active ? ' on' : '') + '" data-act="notes-category" data-value="' + category.id + '" aria-pressed="' + active + '">' + esc(category.name) + ' <small>' + count + '</small></button>';
+      var count = SpecialNotes.select({ category: category.id }, SPECIAL_QUESTION_CONTENT).length;
+      h += '<button class="chip' + (active ? ' on' : '') + '" data-act="notes-category" data-value="' + category.id + '" aria-pressed="' + active + '">' + esc(category.name) + ' <small>' + count + ' 组</small></button>';
     });
-    h += '</div><label class="special-notes-search" for="notesKeyword">搜索知识点</label><input id="notesKeyword" class="special-notes-input" type="search" value="' + esc(specialNotesFilter.keyword) + '" placeholder="试试：星星之火、七大、首次提出、市场经济">' +
-      '<p class="special-help">同一知识点可属于多类；阅读分类与刷题筛选分别保留。</p></section>';
-    h += '<details class="card special-comparisons"><summary>' + SpecialNotes.comparisons.length + ' 组易混考点对照</summary><div class="special-comparison-list">';
-    SpecialNotes.comparisons.forEach(function (group) {
-      h += '<details class="special-comparison"><summary>' + esc(group.title) + '</summary><dl>' + group.rows.map(function (row) {
-        return '<div><dt>' + esc(row[0]) + '</dt><dd>' + esc(row[1]) + '</dd></div>';
-      }).join('') + '</dl></details>';
-    });
-    return h + '</div></details><div id="specialNotesResults">' + renderSpecialNotesResults() + '</div>';
+    h += '</div><label class="special-notes-search" for="notesKeyword">搜索会议、著作或题目</label><input id="notesKeyword" class="special-notes-input" type="search" value="' + esc(specialNotesFilter.keyword) + '" placeholder="试试：星星之火、七大、首次提出、市场经济">' +
+      '<p class="special-help">支持分组名称、题干和选项搜索。同一道题可关联多个分组，题数按原题去重统计；这里的筛选与专项刷题分别保留。</p></section>';
+    return h + '<div id="specialNotesResults">' + renderSpecialNotesResults() + '</div>';
   }
   function renderSpecial() {
     var entries = Special.select(SPECIAL_ENTRIES, specialFilter);
@@ -1100,7 +1099,7 @@
     var done = entries.filter(function (entry) { return S.rec[entry.qid] && S.rec[entry.qid].a; }).length;
     var h = '<div class="page-head"><div><h1>重要会议与文献专项</h1><p>' + D.special.core + ' 道核心考点 · ' + D.special.background + ' 道背景引用 · 全部 ' + D.special.total + ' 题已去重</p></div></div>';
     h += '<div class="special-view-switch" role="group" aria-label="专项内容"><button class="btn' + (specialView === 'practice' ? ' primary' : '') + '" data-act="special-view" data-value="practice" aria-pressed="' + (specialView === 'practice') + '">专项刷题</button>' +
-      '<button class="btn' + (specialView === 'notes' ? ' primary' : '') + '" data-act="special-view" data-value="notes" aria-pressed="' + (specialView === 'notes') + '">知识点总结 <small>' + SpecialNotes.entries.length + ' 条</small></button></div>';
+      '<button class="btn' + (specialView === 'notes' ? ' primary' : '') + '" data-act="special-view" data-value="notes" aria-pressed="' + (specialView === 'notes') + '">相关题目 <small>' + D.special.total + ' 题</small></button></div>';
     if (specialView === 'notes') { $('#view-special').innerHTML = h + renderSpecialNotes(); return; }
     h += '<div class="special-notice">先练“哪次会议、哪篇著作”及其主要内容，再用背景引用题巩固理论。同一道题可以属于多类，刷全部时只出现一次。</div>';
     h += '<section class="card special-panel"><div class="field"><label>题目范围</label><div class="chips" role="group" aria-label="题目范围">';
