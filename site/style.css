@@ -450,6 +450,55 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .special-entry > span { color: var(--brand); font-size: 13px; white-space: nowrap; }
 .special-eyebrow { color: var(--brand); font-size: 11px; font-weight: 600; }
 .special-notice { background: var(--brand-soft); border-radius: 12px; color: var(--ink2); padding: 15px 17px; font-size: 13px; line-height: 1.8; margin-bottom: 18px; }
+.special-view-switch { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.special-view-switch .btn { min-height: 44px; }
+.special-view-switch small { margin-left: 6px; font-size: 12px; opacity: .85; }
+.special-notes-filters { padding: 20px; margin-bottom: 16px; }
+.special-notes-filters .chips { gap: 7px; }
+.special-notes-search { display: block; font-size: 14px; margin: 17px 0 7px; font-weight: 600; }
+.special-notes-input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; font: inherit; font-size: 16px; background: #fff; color: var(--ink); }
+.special-notes-input:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+.special-comparisons { padding: 16px 20px; margin-bottom: 22px; }
+.special-comparisons > summary { cursor: pointer; font-size: 16px; font-weight: 600; color: var(--brand); }
+.special-comparison-list { display: grid; gap: 9px; margin-top: 16px; }
+.special-comparison { background: #f7f8fc; padding: 12px 14px; border-radius: 9px; }
+.special-comparison > summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+.special-comparison dl { margin: 12px 0 0; }
+.special-comparison dl > div { display: grid; grid-template-columns: minmax(130px, .7fr) minmax(0, 1.5fr); gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+.special-comparison dt { font-size: 14px; font-weight: 600; }
+.special-comparison dd { margin: 0; font-size: 14px; line-height: 1.8; }
+.special-notes-result-head { gap: 10px; flex-wrap: wrap; }
+.special-notes-result-head h2 { font-size: 18px; margin: 0; }
+.special-notes-result-head .btn { margin-left: auto; min-height: 44px; }
+.special-notes-list { display: grid; gap: 12px; }
+.special-note { overflow: hidden; }
+.special-note > summary { position: relative; cursor: pointer; padding: 18px 20px 18px 36px; list-style: none; }
+.special-note > summary::-webkit-details-marker { display: none; }
+.special-note > summary::before { content: '›'; position: absolute; left: 16px; top: 17px; color: var(--brand); font-size: 22px; line-height: 1.3; }
+.special-note[open] > summary::before { transform: rotate(90deg); }
+.special-note-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.special-note-top b { font-size: 16px; line-height: 1.7; }
+.special-note-top small { font-size: 13px; color: var(--ink2); }
+.special-note-key { display: block; font-size: 14px; color: var(--brand); line-height: 1.8; margin-top: 5px; }
+.special-note-body { padding: 0 20px 20px; border-top: 1px solid var(--line); }
+.special-note-body > ul { padding-left: 22px; margin: 16px 0; font-size: 15px; line-height: 1.9; }
+.special-note-body > ul > li + li { margin-top: 7px; }
+.special-note-trap { padding: 12px 14px; border-radius: 9px; background: var(--warn-soft); color: #654519; font-size: 14px; line-height: 1.8; }
+.special-note-trap p { margin: 4px 0 0; }
+.special-note-questions { margin-top: 16px; font-size: 14px; }
+.special-note-questions > summary { color: var(--brand); cursor: pointer; font-weight: 600; padding: 4px 0; }
+.special-note-questions ol { padding-left: 22px; margin-bottom: 0; }
+.special-note-questions li { padding: 8px 0 12px; }
+.special-note-questions li + li { border-top: 1px solid var(--line); }
+.special-note-questions p { line-height: 1.8; margin: 0 0 6px; }
+.special-note-questions .btn { min-height: 44px; }
+@media (max-width: 600px) {
+  .special-notes-filters, .special-comparisons { padding: 16px; }
+  .special-comparison dl > div { grid-template-columns: 1fr; gap: 5px; }
+  .special-note > summary { padding-right: 15px; }
+  .special-note-body { padding: 0 15px 17px; }
+  .special-note-top small { flex-basis: 100%; }
+}
 .special-panel { padding: 24px; }
 .special-help { color: var(--ink3); font-size: 12px; margin: 9px 0 0; }
 .special-all-category { margin-bottom: 10px; }

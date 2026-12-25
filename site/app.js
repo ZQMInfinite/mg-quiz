@@ -6,7 +6,12 @@
   var Rules = window.MGQuizRules;
   var Special = window.MGSpecial;
   var ExamHistory = window.MGExamHistory;
+  var SpecialNotes = window.MGSpecialNotes;
   var specialFilter = { scope: 'core', category: 'all', method: 'all' };
+  var specialView = 'practice';
+  var specialNotesFilter = { category: 'all', keyword: '' };
+  var specialNotesExpanded = false;
+  var specialNotesActive = '';
   var SPECIAL_ENTRIES = D.special.entries;
   var SPECIAL_BY_ID = {};
   SPECIAL_ENTRIES.forEach(function (entry) { SPECIAL_BY_ID[entry.qid] = entry; });
@@ -996,6 +1001,48 @@
     return '<button type="button" class="' + (extraClass || 'chip') + (active ? ' on' : '') + '" data-act="special-filter" data-field="' + field +
       '" data-value="' + value + '" aria-pressed="' + active + '">' + esc(label) + ' <small>' + count + '</small></button>';
   }
+  function questionsForNote(note) {
+    return SPECIAL_ENTRIES.filter(function (entry) { return note.questions.indexOf(Number(entry.sourceId.slice(8))) >= 0; });
+  }
+  function renderSpecialNotesResults() {
+    var notes = SpecialNotes.select(specialNotesFilter);
+    var h = '<div class="section-title special-notes-result-head"><h2>知识点速记</h2><span>共 ' + notes.length + ' 条</span>' +
+      '<button class="btn ghost" data-act="notes-expand">' + (specialNotesExpanded ? '收起全部' : '展开全部') + '</button></div>';
+    if (!notes.length) return h + '<div class="empty"><b>没有匹配的知识点</b><p>换个关键词，或切换到全部分类。</p></div>';
+    h += '<div class="special-notes-list">';
+    notes.forEach(function (note) {
+      var questions = questionsForNote(note);
+      h += '<details class="card special-note" data-note-id="' + note.id + '"' + (specialNotesExpanded || specialNotesActive === note.id ? ' open' : '') + '><summary>' +
+        '<span class="special-note-top"><b>' + esc(note.title) + '</b><small>' + esc(note.time) + '</small></span>' +
+        '<span class="special-note-key">' + esc(note.key) + '</span></summary><div class="special-note-body"><ul>' +
+        note.points.map(function (point) { return '<li>' + esc(point) + '</li>'; }).join('') + '</ul>' +
+        '<div class="special-note-trap"><b>易混提醒</b><p>' + esc(note.confusion) + '</p></div>';
+      h += '<details class="special-note-questions"><summary>查看相关专项题（' + questions.length + ' 道）</summary><ol>';
+      questions.forEach(function (entry) {
+        h += '<li><p>' + esc(D.q[entry.qid].q) + '</p><button class="btn ghost" data-act="notes-open-q" data-note-id="' + note.id + '" data-qid="' + entry.qid + '">练习此题</button></li>';
+      });
+      h += '</ol></details></div></details>';
+    });
+    return h + '</div>';
+  }
+  function renderSpecialNotes() {
+    var h = '<div class="special-notice">按现有 ' + D.special.total + ' 道专项题整理为 <b>' + SpecialNotes.entries.length + ' 条知识点</b>，覆盖核心考点与背景引用。先记时间、名称和关键结论，再用易混提醒区分相近说法。点击条目可展开详细总结和对应习题。</div>';
+    h += '<section class="card special-notes-filters"><div class="chips" role="group" aria-label="知识点分类">';
+    [{ id: 'all', name: '全部分类' }].concat(Special.categories).forEach(function (category) {
+      var active = specialNotesFilter.category === category.id;
+      var count = SpecialNotes.select({ category: category.id }).length;
+      h += '<button class="chip' + (active ? ' on' : '') + '" data-act="notes-category" data-value="' + category.id + '" aria-pressed="' + active + '">' + esc(category.name) + ' <small>' + count + '</small></button>';
+    });
+    h += '</div><label class="special-notes-search" for="notesKeyword">搜索知识点</label><input id="notesKeyword" class="special-notes-input" type="search" value="' + esc(specialNotesFilter.keyword) + '" placeholder="试试：星星之火、七大、首次提出、市场经济">' +
+      '<p class="special-help">同一知识点可属于多类；阅读分类与刷题筛选分别保留。</p></section>';
+    h += '<details class="card special-comparisons"><summary>' + SpecialNotes.comparisons.length + ' 组易混考点对照</summary><div class="special-comparison-list">';
+    SpecialNotes.comparisons.forEach(function (group) {
+      h += '<details class="special-comparison"><summary>' + esc(group.title) + '</summary><dl>' + group.rows.map(function (row) {
+        return '<div><dt>' + esc(row[0]) + '</dt><dd>' + esc(row[1]) + '</dd></div>';
+      }).join('') + '</dl></details>';
+    });
+    return h + '</div></details><div id="specialNotesResults">' + renderSpecialNotesResults() + '</div>';
+  }
   function renderSpecial() {
     var entries = Special.select(SPECIAL_ENTRIES, specialFilter);
     var key = Special.bankKey(specialFilter);
@@ -1003,6 +1050,9 @@
     var same = saved && saved.queue.length === entries.length && entries.every(function (entry) { return saved.queue.indexOf(entry.qid) >= 0; });
     var done = entries.filter(function (entry) { return S.rec[entry.qid] && S.rec[entry.qid].a; }).length;
     var h = '<div class="page-head"><div><h1>重要会议与文献专项</h1><p>' + D.special.core + ' 道核心考点 · ' + D.special.background + ' 道背景引用 · 全部 ' + D.special.total + ' 题已去重</p></div></div>';
+    h += '<div class="special-view-switch" role="group" aria-label="专项内容"><button class="btn' + (specialView === 'practice' ? ' primary' : '') + '" data-act="special-view" data-value="practice" aria-pressed="' + (specialView === 'practice') + '">专项刷题</button>' +
+      '<button class="btn' + (specialView === 'notes' ? ' primary' : '') + '" data-act="special-view" data-value="notes" aria-pressed="' + (specialView === 'notes') + '">知识点总结 <small>' + SpecialNotes.entries.length + ' 条</small></button></div>';
+    if (specialView === 'notes') { $('#view-special').innerHTML = h + renderSpecialNotes(); return; }
     h += '<div class="special-notice">先练“哪次会议、哪篇著作”及其主要内容，再用背景引用题巩固理论。同一道题可以属于多类，刷全部时只出现一次。</div>';
     h += '<section class="card special-panel"><div class="field"><label>题目范围</label><div class="chips" role="group" aria-label="题目范围">';
     Special.scopes.forEach(function (scope) {
@@ -1186,6 +1236,27 @@
       renderSpecial();
     },
     'special-start': startSpecial,
+    'special-view': function (el) {
+      var view = el.getAttribute('data-value');
+      if (view !== 'practice' && view !== 'notes') return;
+      specialView = view;
+      renderSpecial();
+    },
+    'notes-category': function (el) {
+      var category = el.getAttribute('data-value');
+      if (category !== 'all' && !Special.categories.some(function (item) { return item.id === category; })) return;
+      specialNotesFilter.category = category;
+      renderSpecial();
+    },
+    'notes-expand': function () {
+      specialNotesExpanded = !specialNotesExpanded;
+      specialNotesActive = '';
+      $('#specialNotesResults').innerHTML = renderSpecialNotesResults();
+    },
+    'notes-open-q': function (el) {
+      specialNotesActive = el.getAttribute('data-note-id');
+      actions['special-open'](el);
+    },
     'special-open': function (el) {
       var id = Number(el.getAttribute('data-qid'));
       if (!SPECIAL_BY_ID[id]) return;
@@ -1236,6 +1307,11 @@
   });
 
   document.addEventListener('input', function (ev) {
+    if (ev.target.id === 'notesKeyword') {
+      specialNotesFilter.keyword = ev.target.value;
+      $('#specialNotesResults').innerHTML = renderSpecialNotesResults();
+      return;
+    }
     if (ev.target.hasAttribute('data-written-note')) {
       var key = ev.target.getAttribute('data-written-note');
       if (!S.notes) S.notes = {};
