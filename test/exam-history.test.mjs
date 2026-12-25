@@ -77,6 +77,23 @@ test('two devices starting exams in the same millisecond keep separate papers', 
   assert.deepEqual(merged.examSessions[second.examId].ans, second.ans);
 });
 
+test('both exam grading modes survive practice switching, history restoration and account preferences', () => {
+  for (const instant of [true, false]) {
+    const exam = { ...paper(instant ? 'exam:instant' : 'exam:deferred'), instant,
+      judged: instant ? { 948: 0 } : {} };
+    const clean = sanitize({ sess: exam, prefs: { examInstant: instant, instant: !instant } });
+    assert.equal(clean.sess.instant, instant);
+    assert.equal(clean.prefs.examInstant, instant);
+    const switched = mergeState(clean, { sess: chapter, prefs: { examInstant: !instant } });
+    assert.equal(switched.examSessions[exam.examId].instant, instant);
+    assert.deepEqual(switched.examSessions[exam.examId].judged, exam.judged);
+    assert.equal(switched.prefs.examInstant, !instant, 'a preference change applies to new papers only');
+  }
+  const legacy = paper(); delete legacy.instant;
+  assert.equal(sanitize({ sess: legacy }).sess.instant, false, 'legacy mock exams default to submission grading');
+  assert.equal(sanitize({ sess: chapter }).sess.instant, true, 'ordinary practice keeps its existing default');
+});
+
 test('history rejects invalid identities and retains at most 40 recent complete papers', () => {
   const examSessions = {};
   for (let i = 1; i <= 50; i++) {

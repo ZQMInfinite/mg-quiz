@@ -17,6 +17,7 @@
 
   function optionOrder(question, session) {
     var order = question.o.map(function (_, index) { return index; });
+    if (question.s === 0) return order;
     if (!session || !(session.exam || session.bank === 'shuffle' || session.bank === 'shuffle:offline-v1' || session.title === '乱序 · 全库')) return order;
     // 用会话开始时间和题目身份生成稳定的展示顺序；原始选项和已存答案始终不改。
     var key = String(session.started) + '|' + question.sourceId;
@@ -81,8 +82,16 @@
     return { score: session.queue.length ? Math.round((session.rightN || 0) / session.queue.length * 100) : 0, maxScore: 100 };
   }
 
+  function reviewItems(session, filter) {
+    return session.queue.map(function (id, index) {
+      var selected = session.ans[id] || [];
+      var status = !selected.length ? 'blank' : session.judged[id] === 1 ? 'correct' : 'wrong';
+      return { qid: id, index: index, status: status };
+    }).filter(function (item) { return !filter || filter === 'all' || item.status === filter; });
+  }
+
   var rules = { EXAM_COUNTS: EXAM_COUNTS, EXAM_POINTS: EXAM_POINTS, optionOrder: optionOrder, answerText: answerText,
-    isRight: isRight, examError: examError, drawExam: drawExam, result: result };
+    isRight: isRight, examError: examError, drawExam: drawExam, result: result, reviewItems: reviewItems };
   if (typeof module === 'object' && module.exports) module.exports = rules;
   else window.MGQuizRules = rules;
 })();

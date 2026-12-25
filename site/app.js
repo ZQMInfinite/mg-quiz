@@ -68,7 +68,7 @@
 
   /* ---------------- 存储 ---------------- */
   function defaultStore() {
-    return { rec: {}, notes: {}, sess: null, banks: {}, examSessions: {}, checkin: {}, exams: [], prefs: { instant: true, shuffle: false } };
+    return { rec: {}, notes: {}, sess: null, banks: {}, examSessions: {}, checkin: {}, exams: [], prefs: { instant: true, shuffle: false, examInstant: false } };
   }
   function validSession(session) {
     return session && Array.isArray(session.queue) && session.queue.length &&
@@ -404,6 +404,7 @@
     h += '<div class="practice-meta"><div class="row1"><b>' + esc(s.title) + '</b>' +
       '<span class="tag ' + SEC_CLASS[q.s] + '">' + SEC_NAME[q.s] + '</span>' +
       (s.exam ? '<span class="tag">模考 · ' + (s.i + 1) + '/' + s.queue.length + '</span>' : '') +
+      (s.exam ? '<span class="tag">' + (s.instant ? '即时判题' : '交卷后判题') + '</span>' : '') +
       '</div><div class="trackline"><i style="width:' + Math.round((s.i + 1) / s.queue.length * 100) + '%"></i></div></div>';
     if (s.limit) h += '<div class="score-pill" id="clock">' + timerText() + '</div>';
     else h += '<div class="score-pill">' + (s.i + 1) + '/' + s.queue.length + '</div>';
@@ -439,9 +440,9 @@
       else h += '<p class="q-source-note">解析暂未加载，请联网刷新。以上答案按导入题库展示。</p>';
       if (isSpecialSession(s) && SPECIAL_BY_ID[qid]) h += '<p class="q-source-note">关联会议 / 文献：' + esc(SPECIAL_BY_ID[qid].subjects) + '</p>';
     } else {
-      h += '<p class="q-hint">' + (instant ? (q.s === 2 ? '多选题：选择所有正确项后点「提交」' : '选择后立即判题') : '交卷时统一判分，可以先跳题再回来改') + '</p>';
+      h += '<p class="q-hint">' + (instant ? (q.s === 2 ? '多选题：选择所有正确项后点「' + (s.exam ? '提交本题' : '提交') + '」' : '选择后立即判题') : '交卷时统一判分，可以先跳题再回来改') + '</p>';
     }
-    if (q.points && q.points.length) h += '<div class="q-points"><span>知识点</span>' + q.points.map(function (point) { return '<small>' + esc(point) + '</small>'; }).join('') + '</div>';
+    if (!s.exam && q.points && q.points.length) h += '<div class="q-points"><span>知识点</span>' + q.points.map(function (point) { return '<small>' + esc(point) + '</small>'; }).join('') + '</div>';
     h += '</div>';
 
     h += '<div class="practice-bar">';
@@ -452,10 +453,10 @@
     h += '<div class="bar-spacer"></div>';
 
     if (instant && q.s === 2 && !judged) {
-      h += '<button class="btn primary" data-act="submit-multi" ' + (sel.length ? '' : 'disabled') + '>提交</button>';
+      h += '<button class="btn primary" data-act="submit-multi" ' + (sel.length ? '' : 'disabled') + '>' + (s.exam ? '提交本题' : '提交') + '</button>';
     }
     if (last) {
-      h += '<button class="btn primary" data-act="finish">' + (instant ? '完成练习' : '交卷') + '</button>';
+      h += '<button class="btn primary" data-act="finish">' + (s.exam || !instant ? '交卷' : '完成练习') + '</button>';
     } else {
       h += '<button class="btn primary" data-act="next">下一题</button>';
     }
@@ -546,6 +547,7 @@
 
   function commit(qid) {
     var s = S.sess;
+    if (!s || s.finished || hasJudged(s, qid)) return;
     var q = D.q[qid];
     var sel = s.ans[qid];
     if (!sel || !sel.length) { toast('先选一个答案'); return; }
@@ -628,8 +630,13 @@
     renderResult();
   }
 
+  var reviewFilter = 'all';
+  var reviewPaper = '';
   function renderResult() {
     var s = S.sess;
+    var identity = ExamHistory.idOf(s) || s.started + '|' + s.title;
+    if (identity !== reviewPaper) { reviewPaper = identity; reviewFilter = 'all'; }
+    if (!s.exam) reviewFilter = 'all';
     var total = s.queue.length;
     var right = s.rightN || 0;
     var result = Rules.result(s, D.q);
@@ -643,8 +650,21 @@
     h += '<div class="result-grid"><div><b>' + right + '</b><span>答对</span></div><div><b>' + (s.wrongN || 0) + '</b><span>答错</span></div><div><b>' + (s.blank || 0) + '</b><span>未作答</span></div></div>';
     h += '<div class="btn-row" style="justify-content:center;margin-top:20px"><button class="btn primary" data-act="again">' + (s.exam ? '再考一次' : '重做这套') + '</button><button class="btn" data-act="go-wrong">去错题本</button><button class="btn ghost" data-act="exit">' + (s.exam ? '返回模考' : isSpecialSession(s) ? '返回专项' : '回首页') + '</button></div></div>';
 
-    h += '<div class="section-title" style="margin-top:26px"><h3>逐题回顾</h3><span>' + total + ' 题</span></div><div class="review-list">';
-    s.queue.forEach(function (qid, i) {
+    var review = Rules.reviewItems(s, reviewFilter);
+    h += '<div class="section-title" style="margin-top:26px"><h3>逐题回顾</h3><span>' + review.length + ' / ' + total + ' 题</span></div>';
+    if (s.exam) {
+      h += '<div class="chips review-filters" role="group" aria-label="复盘题目筛选">';
+      [{ id: 'all', label: '全部题目' }, { id: 'wrong', label: '只看错题' }, { id: 'blank', label: '只看未答' }].forEach(function (filter) {
+        var count = Rules.reviewItems(s, filter.id).length;
+        h += '<button class="chip' + (reviewFilter === filter.id ? ' on' : '') + '" data-act="review-filter" data-value="' + filter.id +
+          '" aria-pressed="' + (reviewFilter === filter.id) + '">' + filter.label + ' <small>' + count + '</small></button>';
+      });
+      h += '</div><p class="review-filter-hint">错题仅指已作答但答错的题；未作答题单独筛选。上方成绩始终按整份试卷计算。</p>';
+    }
+    if (!review.length) h += '<div class="empty"><b>' + (reviewFilter === 'wrong' ? '本场没有已作答的错题' : '本场没有未作答题') + '</b><p>可以切换其他筛选查看。</p></div>';
+    h += '<div class="review-list">';
+    review.forEach(function (item) {
+      var qid = item.qid, i = item.index;
       var q = D.q[qid];
       var sel = s.ans[qid] || [];
       var ok = s.judged[qid] === 1;
@@ -759,7 +779,7 @@
   function updateExamSummary() {
     var limits = examPools().map(questionLimit);
     var error = examCfg.chs.length ? Rules.examError(limits) : '至少选择一个章节';
-    $('#examSummary').innerHTML = error || ('本次试卷共 <b>80 题 · 100 分</b> · 限时 <b>' + examCfg.minutes + ' 分钟</b><br>先单选、再多选、最后判断；各题型内题目及选项乱序。多选全部选对得 2 分，少选、多选、错选均不得分。');
+    $('#examSummary').innerHTML = error || ('本次试卷共 <b>80 题 · 100 分</b> · 限时 <b>' + examCfg.minutes + ' 分钟</b><br>先单选、再多选、最后判断；单选和多选选项乱序，判断题固定 A 正确、B 错误。多选全部选对得 2 分，少选、多选、错选均不得分。');
     $('#examSummary').classList.toggle('invalid', Boolean(error));
     $('#startExam').disabled = Boolean(error);
   }
@@ -790,7 +810,8 @@
       var expired = s && !s.finished && s.limit && Date.now() >= s.started + s.limit * 1000;
       var status = !s ? '早期成绩' : s.finished ? '已交卷' : expired ? '已到时' : '未完成';
       h += '<article class="exam-history-row"><div class="exam-history-info"><div class="exam-history-top"><b>' + esc(s ? s.title : e.title) + '</b>' +
-        '<span class="exam-history-status ' + (finished ? 'done' : '') + '">' + status + '</span></div><time>' + dateText + '</time>';
+        '<span class="exam-history-status ' + (finished ? 'done' : '') + '">' + status + '</span></div><time>' + dateText +
+        (s ? ' · ' + (s.instant ? '即时判题' : '交卷后判题') : '') + '</time>';
       if (finished) {
         var result = s ? Rules.result(s, D.q) : { score: e.scoring === 'weighted-v1' ? e.score : Math.round(e.right / Math.max(1, e.total) * 100) };
         h += '<p><strong>' + result.score + ' 分</strong> · 答对 ' + (s ? s.rightN || 0 : e.right) + '/' + (s ? s.queue.length : e.total) + ' 题 · 用时 ' + fmtTime(s ? s.usedSec || 0 : e.used || 0) + '</p>';
@@ -829,6 +850,13 @@
     });
     h += '</div></div>';
 
+    h += '<div class="field"><label>判题方式</label><div class="chips" role="group" aria-label="模考判题方式">';
+    [{ instant: false, label: '交卷后出答案' }, { instant: true, label: '每题做完立即出答案' }].forEach(function (mode) {
+      var selected = (S.prefs.examInstant === true) === mode.instant;
+      h += '<button class="chip' + (selected ? ' on' : '') + '" data-act="exam-mode" data-value="' + (mode.instant ? 'instant' : 'deferred') +
+        '" aria-pressed="' + selected + '">' + mode.label + '</button>';
+    });
+    h += '</div><p class="special-help">即时模式：单选、判断选择后判题，多选点击“提交本题”后判题；交卷模式：交卷前可修改答案。两种模式均隐藏题目下方知识点提示。</p></div>';
     h += '<div class="field"><label>时长</label><div class="chips">';
     [15, 30, 45, 60].forEach(function (n) {
       h += '<button class="chip ' + (examCfg.minutes === n ? 'on' : '') + '" data-act="set-min" data-n="' + n + '">' + n + ' 分钟</button>';
@@ -843,14 +871,14 @@
     updateExamSummary();
   }
 
-  function startExam() {
+  function startExam(instant) {
     var pools = examPools();
     var error = examCfg.chs.length ? Rules.examError(pools.map(questionLimit)) : '至少选择一个章节';
     if (error) { toast(error); return; }
     var picked = Rules.drawExam(pools);
 
     newSession({
-      queue: picked, exam: true, instant: false, scoring: 'weighted-v1',
+      queue: picked, exam: true, instant: typeof instant === 'boolean' ? instant : S.prefs.examInstant === true, scoring: 'weighted-v1',
       limit: examCfg.minutes * 60,
       title: '模拟考试 · 80 题 · 100 分'
     });
@@ -1026,7 +1054,7 @@
     return h + '</div>';
   }
   function renderSpecialNotes() {
-    var h = '<div class="special-notice">按现有 ' + D.special.total + ' 道专项题整理为 <b>' + SpecialNotes.entries.length + ' 条知识点</b>，覆盖核心考点与背景引用。先记时间、名称和关键结论，再用易混提醒区分相近说法。点击条目可展开详细总结和对应习题。</div>';
+    var h = '<div class="special-notice">只整理现有题库实际考查的知识点，共 <b>' + SpecialNotes.entries.length + ' 条总结</b>，关联覆盖 ' + D.special.total + ' 道专项题。未考查的著作介绍、完整目录和额外时间背景不扩展；每条可展开对应习题核对。</div>';
     h += '<section class="card special-notes-filters"><div class="chips" role="group" aria-label="知识点分类">';
     [{ id: 'all', name: '全部分类' }].concat(Special.categories).forEach(function (category) {
       var active = specialNotesFilter.category === category.id;
@@ -1134,7 +1162,7 @@
     },
     'again': function () {
       var s = S.sess;
-      if (s.exam) { startExam(); return; }
+      if (s.exam) { startExam(s.instant === true); return; }
       var ids = s.queue.slice();
       var title = s.title;
       newSession({ queue: ids, title: title, bank: s.bank, exam: s.exam, instant: s.instant, limit: s.limit });
@@ -1152,7 +1180,7 @@
       var s = S.sess;
       if (!s) { actions['start-all'](); return; }
       if (s.finished) {
-        if (s.exam) { startExam(); return; }
+        if (s.exam) { startExam(s.instant === true); return; }
         // 上次已交卷，重新开一轮同样的题，而不是停在成绩页
         newSession({ queue: s.queue.slice(), title: s.title, bank: s.bank, exam: s.exam, instant: s.exam ? false : S.prefs.instant, limit: s.limit });
       }
@@ -1270,6 +1298,19 @@
       renderExamSetup();
     },
     'set-min': function (el) { examCfg.minutes = +el.getAttribute('data-n'); renderExamSetup(); },
+    'exam-mode': function (el) {
+      var value = el.getAttribute('data-value');
+      if (value !== 'instant' && value !== 'deferred') return;
+      S.prefs.examInstant = value === 'instant';
+      save();
+      renderExamSetup();
+    },
+    'review-filter': function (el) {
+      var filter = el.getAttribute('data-value');
+      if (!S.sess || !S.sess.exam || !S.sess.finished || ['all', 'wrong', 'blank'].indexOf(filter) < 0) return;
+      reviewFilter = filter;
+      renderResult();
+    },
     'toggle-exam-history': function () { examHistoryExpanded = !examHistoryExpanded; renderExamSetup(); },
     'open-exam': function (el) {
       var paper = S.examSessions[el.getAttribute('data-exam-id')];
@@ -1396,7 +1437,7 @@
       var state = readState(next);
       if (!state && !profile) {
         var hasGuestProgress = S.sess || Object.keys(S.banks).length || Object.keys(S.examSessions).length || Object.keys(S.rec).length || Object.keys(S.notes || {}).length || S.exams.length
-          || Object.keys(S.checkin).length || S.prefs.instant === false || S.prefs.shuffle;
+          || Object.keys(S.checkin).length || S.prefs.instant === false || S.prefs.shuffle || S.prefs.examInstant;
         if (hasGuestProgress) state = S;
       }
       profile = next;

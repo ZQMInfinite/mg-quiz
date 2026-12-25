@@ -197,6 +197,23 @@ test('accounts and concurrent progress sync', async (t) => {
     await api('logout', { method: 'POST', token: reopened.token });
   });
 
+  await t.test('instant and submission exam modes persist independently through cloud sync', async () => {
+    for (const instant of [true, false]) {
+      const examId = instant ? 'exam:api-instant' : 'exam:api-deferred';
+      const start = instant ? 1700 : 1800;
+      const exam = { examId, exam: true, title: '模拟考试 · 80 题 · 100 分', queue: [948, 949],
+        i: 1, ans: { 948: [0] }, judged: instant ? { 948: 0 } : {}, instant, started: start,
+        updated: start + 1, opened: start, limit: 1800, scoring: 'weighted-v1' };
+      await put(first.token, { sess: exam, prefs: { examInstant: instant } });
+      const practice = { ...fullBank, title: '全部题目', started: start + 10, opened: start + 10, updated: start + 11 };
+      await put(second.token, { sess: practice, prefs: { examInstant: !instant } });
+      const saved = (await api('me', { token: first.token })).data;
+      assert.equal(saved.examSessions[examId].instant, instant);
+      assert.deepEqual(saved.examSessions[examId].judged, exam.judged);
+      assert.equal(saved.prefs.examInstant, !instant);
+    }
+  });
+
   await api('logout', { method: 'POST', token: first.token });
   await api('me', { token: first.token, status: 401 });
   assert.equal((await api('me', { token: second.token })).data.rec[1].a, 4);

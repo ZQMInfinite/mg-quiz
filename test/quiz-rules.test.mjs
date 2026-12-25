@@ -50,6 +50,10 @@ test('shuffled option orders are permutations, stable through sync, and differ a
       assert.deepEqual(order.slice().sort(), original);
       assert.deepEqual(order, Rules.optionOrder(q, JSON.parse(JSON.stringify(session))));
       assert.deepEqual(order, Rules.optionOrder(q, synced));
+      if (q.s === 0) {
+        assert.deepEqual(q.o, ['正确', '错误']);
+        assert.deepEqual(order, [0, 1], 'judgment options must always be A correct, B incorrect');
+      }
       if (order.join() !== original.join()) changed++;
       if (order.join() !== Rules.optionOrder(q, { ...session, started: session.started + 1 }).join()) nextRoundChanged++;
     }
@@ -57,6 +61,21 @@ test('shuffled option orders are permutations, stable through sync, and differ a
     assert.ok(nextRoundChanged > 600);
   }
   for (const q of data.q) assert.deepEqual(Rules.optionOrder(q, { bank: 'all', started: 1 }), q.o.map((_, i) => i));
+});
+
+test('wrong-only review separates unanswered questions and preserves original positions and whole-paper score', () => {
+  const s = { exam: true, finished: true, scoring: 'weighted-v1', queue: [948, 949, 950, 951],
+    ans: { 948: [0], 949: [1], 951: [2] }, judged: { 948: 1, 949: 0, 951: 0 }, rightN: 1 };
+  const before = JSON.stringify(s);
+  const score = Rules.result(s, data.q);
+  assert.deepEqual(Rules.reviewItems(s, 'wrong'), [
+    { qid: 949, index: 1, status: 'wrong' }, { qid: 951, index: 3, status: 'wrong' }
+  ]);
+  assert.deepEqual(Rules.reviewItems(s, 'blank'), [{ qid: 950, index: 2, status: 'blank' }]);
+  assert.equal(Rules.reviewItems(s, 'all').length, 4);
+  assert.deepEqual(Rules.result(s, data.q), score);
+  assert.equal(JSON.stringify(s), before);
+  assert.equal(Rules.reviewItems({ ...s, ans: { 948: [0] }, judged: { 948: 1 } }, 'wrong').length, 0);
 });
 
 test('display letters and grading follow selected content after shuffling, including judgment and multiple choice', () => {

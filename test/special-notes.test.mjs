@@ -28,6 +28,8 @@ test('study notes cover all 116 special questions and only reference existing cu
   assert.deepEqual([...covered].sort((a, b) => a - b), [...questionIds].sort((a, b) => a - b));
   assert.equal(Notes.comparisons.length, 9);
   assert.equal(new Set(Notes.comparisons.map(item => item.id)).size, 9);
+  assert.equal(Notes.scope, 'question-bank-only');
+  assert.equal(Notes.entries.length, 52);
 });
 
 test('study note search combines category, document names, dates and substantive points', () => {
@@ -48,11 +50,19 @@ test('high-confusion milestones distinguish years, first statements, official st
   assert.match(get('works-ten-relations').time, /1956/);
   assert.match(get('works-contradictions').time, /1957/);
   assert.match(get('works-revolution-through').key, /第一次公开/);
-  assert.match(get('works-peoples-dictatorship').key, /系统阐述/);
+  assert.equal(get('works-peoples-dictatorship'), undefined, 'an option title must not grow into an untested independent chapter');
   assert.match(get('congress-17').key, /写入党章/);
   assert.match(get('congress-18').key, /指导思想/);
   assert.match(get('plenum-14-3').points.join(''), /关于建立社会主义市场经济体制/);
   assert.match(get('plenum-16-3').points.join(''), /关于完善社会主义市场经济体制/);
   assert.match(get('document-2018').time, /十三届全国人大一次会议/);
   assert.match(get('works-ten-relations').confusion, /出处不够准确/);
+});
+
+test('study summaries omit untested expansions and keep the actual question distinctions', () => {
+  const text = JSON.stringify(Notes.entries) + JSON.stringify(Notes.comparisons);
+  assert.doesNotMatch(text, /1848年|1949年|1940年|1937年|2001年|2035年|1930年5月|6月公开发表/);
+  assert.doesNotMatch(text, /汉族和少数民族；党和非党/);
+  assert.ok(Notes.entries.find(note => note.id === 'works-revolution-through').questions.includes(47));
+  assert.match(Notes.entries.find(note => note.id === 'works-new-democracy').points.join(''), /判断错误/);
 });

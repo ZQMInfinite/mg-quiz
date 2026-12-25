@@ -1,4 +1,4 @@
-const CACHE = 'mg-quiz-v7';
+const CACHE = 'mg-quiz-v8';
 const PAGE = '/index.html';
 const ASSETS = [PAGE, '/style.css', '/data.js', '/chapters.json', '/explanations.js', '/special-bank.js', '/practice-state.js', '/quiz-rules.js', '/exam-history.js', '/special-notes.js', '/app.js', '/sync.js'];
 
