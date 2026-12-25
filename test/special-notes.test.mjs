@@ -71,6 +71,21 @@ test('negative questions keep their negation and repeats merge without importing
   assert.match(get('works-internal-contradictions').points[0].text, /有别于苏联的中国工业化道路/);
 });
 
+test('guiding-ideology summaries retain every theory named in their source questions', () => {
+  const theories = ['马克思列宁主义', '毛泽东思想', '邓小平理论', '三个代表', '科学发展观', '习近平新时代中国特色社会主义思想'];
+  for (const entry of Notes.entries) {
+    for (const point of entry.points.filter(point => point.text.includes('指导思想'))) {
+      for (const [id] of point.sources) {
+        const source = questions[id].q;
+        for (const theory of theories.filter(theory => source.includes(theory))) {
+          assert.ok(point.text.includes(theory), entry.title + ' omitted ' + theory + ' from question ' + id);
+        }
+      }
+    }
+  }
+  assert.match(get('congress-18').points[0].text, /科学发展观同.+一道，被确立为党必须长期坚持的指导思想/);
+});
+
 test('fact search combines categories, names and actual fact text without returning original question lists', () => {
   const before = JSON.stringify({entries:Notes.entries, questions});
   const result = Notes.select({ category:'congress', keyword:'十三大 初级阶段' }, questions);
