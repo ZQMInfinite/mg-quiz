@@ -5,6 +5,7 @@
   var Practice = window.JGPractice;
   var Rules = window.MGQuizRules;
   var Special = window.MGSpecial;
+  var ExamHistory = window.MGExamHistory;
   var specialFilter = { scope: 'core', category: 'all', method: 'all' };
   var SPECIAL_ENTRIES = D.special.entries;
   var SPECIAL_BY_ID = {};
@@ -62,7 +63,7 @@
 
   /* ---------------- 存储 ---------------- */
   function defaultStore() {
-    return { rec: {}, notes: {}, sess: null, banks: {}, checkin: {}, exams: [], prefs: { instant: true, shuffle: false } };
+    return { rec: {}, notes: {}, sess: null, banks: {}, examSessions: {}, checkin: {}, exams: [], prefs: { instant: true, shuffle: false } };
   }
   function validSession(session) {
     return session && Array.isArray(session.queue) && session.queue.length &&
@@ -74,17 +75,23 @@
     Object.keys(saved).forEach(function (key) {
       if (validSession(saved[key])) state.banks[key] = saved[key];
     });
+    var papers = local ? ExamHistory.merge(local, state) : ExamHistory.merge(state);
+    state.examSessions = {};
+    Object.keys(papers).forEach(function (id) {
+      if (validSession(papers[id])) state.examSessions[id] = papers[id];
+    });
     var active = state.sess;
     if (local && currentRoute === 'practice' && local.sess) {
       // 同步可以补充别的题库，但当前正在查看的练习留在本页。
-      if (!active || active.started !== local.sess.started || active.title !== local.sess.title) {
+      if (!active || active.started !== local.sess.started || active.title !== local.sess.title ||
+        ((active.exam || local.sess.exam) && ExamHistory.idOf(active) !== ExamHistory.idOf(local.sess))) {
         active = local.sess;
       }
     }
-    state.sess = Practice.resolveActive(state.banks, validSession(active) ? active : null);
+    state.sess = ExamHistory.resolveActive(state.examSessions,
+      Practice.resolveActive(state.banks, validSession(active) ? active : null));
     // 旧版全库进度保留归档，新全库使用独立记录；章节会话继续原样恢复。
     if (['all', 'shuffle'].indexOf(Practice.bankOf(state.sess)) >= 0) state.sess = null;
-    if (state.sess && state.sess.exam && state.sess.queue.some(function (id) { return !FULL_SET.has(id); })) state.sess = null;
   }
   function activeProfile() {
     try {
@@ -118,6 +125,7 @@
     savedSession = session;
     var bank = Practice.bankOf(S.sess);
     if (bank) S.banks[bank] = S.sess;
+    S.examSessions = ExamHistory.merge(S);
     persist();
     if (window.JG.onSave) window.JG.onSave();
   }
@@ -318,6 +326,7 @@
 
   /* ---------------- 会话 ---------------- */
   function openSession(session) {
+    S.examSessions = ExamHistory.merge(S);
     var opened = Math.max(Date.now(), ((S.sess && S.sess.opened) || 0) + 1);
     S.sess = Object.assign({}, session, { opened: opened });
     savedSession = JSON.stringify(S.sess);
@@ -336,6 +345,8 @@
       finished: false, instant: opts.instant !== false,
       scoring: opts.exam ? opts.scoring || null : null
     };
+    if (sess.exam) sess.examId = 'exam:' + (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() :
+      started + ':' + Math.random().toString(36).slice(2, 12));
     openSession(sess);
   }
 
@@ -579,7 +590,7 @@
   /* ---------------- 交卷 / 结果 ---------------- */
   function finishSession(auto) {
     var s = S.sess;
-    if (!s) return;
+    if (!s || s.finished) return;
     var right = 0, wrong = 0, blank = 0;
     s.queue.forEach(function (qid) {
       var q = D.q[qid];
@@ -594,13 +605,15 @@
       if (s.judged[qid] === 1) right++; else wrong++;
     });
     s.finished = true;
-    s.usedSec = Math.floor((Date.now() - s.started) / 1000);
+    s.finishedAt = Date.now();
+    s.usedSec = Math.max(0, Math.floor((s.finishedAt - s.started) / 1000));
+    if (s.exam && s.limit) s.usedSec = Math.min(s.usedSec, s.limit);
     s.blank = blank;
     s.rightN = right;
     s.wrongN = wrong;
     if (s.exam) {
       var result = Rules.result(s, D.q);
-      S.exams.push({ ts: Date.now(), right: right, total: s.queue.length, used: s.usedSec, title: s.title,
+      S.exams.push({ ts: s.finishedAt, examId: ExamHistory.idOf(s), right: right, total: s.queue.length, used: s.usedSec, title: s.title,
         scoring: s.scoring, score: result.score, maxScore: result.maxScore });
       if (S.exams.length > 40) S.exams.shift();
     }
@@ -623,7 +636,7 @@
     h += '<div class="result-sub">' + esc(s.title) + ' · 用时 ' + fmtTime(s.usedSec || 0) + '</div>';
     if (s.exam && s.scoring === 'weighted-v1') h += '<p class="q-source-note">满分 ' + result.maxScore + ' 分 · 单选、判断每题 1 分，多选每题 2 分，全部选对得分</p>';
     h += '<div class="result-grid"><div><b>' + right + '</b><span>答对</span></div><div><b>' + (s.wrongN || 0) + '</b><span>答错</span></div><div><b>' + (s.blank || 0) + '</b><span>未作答</span></div></div>';
-    h += '<div class="btn-row" style="justify-content:center;margin-top:20px"><button class="btn primary" data-act="again">' + (s.exam ? '再考一次' : '重做这套') + '</button><button class="btn" data-act="go-wrong">去错题本</button><button class="btn ghost" data-act="exit">' + (isSpecialSession(s) ? '返回专项' : '回首页') + '</button></div></div>';
+    h += '<div class="btn-row" style="justify-content:center;margin-top:20px"><button class="btn primary" data-act="again">' + (s.exam ? '再考一次' : '重做这套') + '</button><button class="btn" data-act="go-wrong">去错题本</button><button class="btn ghost" data-act="exit">' + (s.exam ? '返回模考' : isSpecialSession(s) ? '返回专项' : '回首页') + '</button></div></div>';
 
     h += '<div class="section-title" style="margin-top:26px"><h3>逐题回顾</h3><span>' + total + ' 题</span></div><div class="review-list">';
     s.queue.forEach(function (qid, i) {
@@ -746,10 +759,57 @@
     $('#startExam').disabled = Boolean(error);
   }
 
+  var examHistoryExpanded = false;
+  function renderExamHistory() {
+    var papers = Object.keys(S.examSessions).map(function (id) { return { id: id, session: S.examSessions[id] }; });
+    var rows = papers.map(function (entry) {
+      return { ts: entry.session.started, id: entry.id, session: entry.session };
+    });
+    S.exams.forEach(function (summary) {
+      if (!papers.some(function (entry) { return ExamHistory.coversSummary(entry.session, summary); })) {
+        rows.push({ ts: summary.ts, summary: summary });
+      }
+    });
+    rows.sort(function (a, b) { return b.ts - a.ts; });
+    rows = rows.slice(0, ExamHistory.MAX);
+    var h = '<section class="exam-history" aria-labelledby="examHistoryTitle"><div class="section-title"><h2 id="examHistoryTitle">模考历史</h2><span>' + rows.length + ' 场</span></div>';
+    h += '<p class="exam-history-hint">自动保存最近 40 场试卷，切换练习后可在这里继续或复盘。离开页面不会暂停考试计时。</p>';
+    if (!rows.length) return h + '<div class="card exam-history-empty">还没有模考记录，开始考试后会自动保存。</div></section>';
+    h += '<div class="card exam-history-list">';
+    (examHistoryExpanded ? rows : rows.slice(0, 6)).forEach(function (row) {
+      var s = row.session;
+      var e = row.summary;
+      var date = new Date(row.ts);
+      var dateText = date.getFullYear() + '年' + (date.getMonth() + 1) + '月' + date.getDate() + '日 ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+      var finished = !s || s.finished;
+      var expired = s && !s.finished && s.limit && Date.now() >= s.started + s.limit * 1000;
+      var status = !s ? '早期成绩' : s.finished ? '已交卷' : expired ? '已到时' : '未完成';
+      h += '<article class="exam-history-row"><div class="exam-history-info"><div class="exam-history-top"><b>' + esc(s ? s.title : e.title) + '</b>' +
+        '<span class="exam-history-status ' + (finished ? 'done' : '') + '">' + status + '</span></div><time>' + dateText + '</time>';
+      if (finished) {
+        var result = s ? Rules.result(s, D.q) : { score: e.scoring === 'weighted-v1' ? e.score : Math.round(e.right / Math.max(1, e.total) * 100) };
+        h += '<p><strong>' + result.score + ' 分</strong> · 答对 ' + (s ? s.rightN || 0 : e.right) + '/' + (s ? s.queue.length : e.total) + ' 题 · 用时 ' + fmtTime(s ? s.usedSec || 0 : e.used || 0) + '</p>';
+      } else {
+        var answered = s.queue.filter(function (id) { return (s.ans[id] || []).length; }).length;
+        h += '<p>已答 ' + answered + '/' + s.queue.length + ' 题 · 续做第 ' + (s.i + 1) + ' 题' + (s.limit ? ' · 限时 ' + Math.round(s.limit / 60) + ' 分钟' : '') + '</p>';
+      }
+      h += '</div>';
+      if (s) h += '<button class="btn ' + (finished ? '' : 'primary') + '" data-act="open-exam" data-exam-id="' + esc(row.id) + '">' +
+        (finished ? '查看试卷' : expired ? '查看并交卷' : '继续考试') + '</button>';
+      else h += '<span class="exam-history-legacy">仅保留成绩</span>';
+      h += '</article>';
+    });
+    h += '</div>';
+    if (rows.length > 6) h += '<button class="btn ghost exam-history-more" data-act="toggle-exam-history">' +
+      (examHistoryExpanded ? '收起历史' : '展开全部 ' + rows.length + ' 场记录') + '</button>';
+    return h + '</section>';
+  }
+
   function renderExamSetup() {
     var limits = examPools().map(questionLimit);
     var pool = limits.reduce(function (sum, count) { return sum + count; }, 0);
     var h = '<div class="page-head"><div><h1>模拟考试</h1><p>从离线去重题库抽题 · 单选 → 多选 → 判断</p></div></div>';
+    h += renderExamHistory();
     h += '<div class="card setup-card">';
 
     h += '<div class="field"><label>考试范围<span class="sub">可多选，当前题库 ' + pool + ' 题</span></label><div class="chips" id="chChips">';
@@ -774,20 +834,6 @@
     h += '<div class="btn-row" style="margin-top:20px"><button class="btn primary" id="startExam" data-act="start-exam">开始考试</button></div>';
     h += '</div>';
 
-    var hist = S.exams.slice().reverse().slice(0, 6);
-    if (hist.length) {
-      h += '<div class="section-title" style="margin-top:28px"><h3>最近成绩</h3></div><div class="card stat-panel" style="padding:14px 18px">';
-      hist.forEach(function (e) {
-        var sc = e.scoring === 'weighted-v1' ? e.score : Math.round(e.right / e.total * 100);
-        var d = new Date(e.ts);
-        h += '<div style="display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px">' +
-          '<span style="color:var(--ink3);width:96px">' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '</span>' +
-          '<span style="flex:1;color:var(--ink2)">' + esc(e.title) + '</span>' +
-          '<span style="font-variant-numeric:tabular-nums">' + e.right + '/' + e.total + ' 题正确</span>' +
-          '<b style="width:46px;text-align:right;color:' + (sc >= 85 ? 'var(--ok)' : sc >= 60 ? 'var(--ink)' : 'var(--bad)') + '">' + sc + '分</b></div>';
-      });
-      h += '</div>';
-    }
     $('#view-exam').innerHTML = h;
     updateExamSummary();
   }
@@ -1009,7 +1055,7 @@
       closeSheet();
       var special = isSpecialSession(S.sess);
       if (special) specialFilter = Special.filterFromBank(S.sess.bank) || specialFilter;
-      go(special ? '#/special' : '#/home');
+      go(S.sess && S.sess.exam ? '#/exam' : special ? '#/special' : '#/home');
     },
     'prev': function () { gotoQ(S.sess.i - 1); },
     'next': function () { gotoQ(S.sess.i + 1); },
@@ -1153,6 +1199,14 @@
       renderExamSetup();
     },
     'set-min': function (el) { examCfg.minutes = +el.getAttribute('data-n'); renderExamSetup(); },
+    'toggle-exam-history': function () { examHistoryExpanded = !examHistoryExpanded; renderExamSetup(); },
+    'open-exam': function (el) {
+      var paper = S.examSessions[el.getAttribute('data-exam-id')];
+      if (!validSession(paper)) { toast('这份试卷暂时无法打开'); return; }
+      openSession(paper);
+      go('#/practice');
+      if (!S.sess.finished && S.sess.limit && Date.now() >= S.sess.started + S.sess.limit * 1000) finishSession(true);
+    },
     'start-exam': startExam
   };
 
@@ -1265,7 +1319,7 @@
       if (next === profile) return;
       var state = readState(next);
       if (!state && !profile) {
-        var hasGuestProgress = S.sess || Object.keys(S.banks).length || Object.keys(S.rec).length || Object.keys(S.notes || {}).length || S.exams.length
+        var hasGuestProgress = S.sess || Object.keys(S.banks).length || Object.keys(S.examSessions).length || Object.keys(S.rec).length || Object.keys(S.notes || {}).length || S.exams.length
           || Object.keys(S.checkin).length || S.prefs.instant === false || S.prefs.shuffle;
         if (hasGuestProgress) state = S;
       }

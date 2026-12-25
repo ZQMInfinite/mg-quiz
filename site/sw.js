@@ -1,6 +1,6 @@
-const CACHE = 'mg-quiz-v5';
+const CACHE = 'mg-quiz-v6';
 const PAGE = '/index.html';
-const ASSETS = [PAGE, '/style.css', '/data.js', '/chapters.json', '/explanations.js', '/special-bank.js', '/practice-state.js', '/quiz-rules.js', '/app.js', '/sync.js'];
+const ASSETS = [PAGE, '/style.css', '/data.js', '/chapters.json', '/explanations.js', '/special-bank.js', '/practice-state.js', '/quiz-rules.js', '/exam-history.js', '/app.js', '/sync.js'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {

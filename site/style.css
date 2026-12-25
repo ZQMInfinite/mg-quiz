@@ -487,6 +487,31 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .exam-summary { background: #f8f9fb; border-radius: 12px; padding: 14px 16px; font-size: 13px; color: var(--ink2); }
 .exam-summary b { color: var(--ink); }
 .exam-summary.invalid { color: var(--bad); }
+.exam-history { margin-bottom: 26px; }
+.exam-history .section-title { margin-bottom: 6px; }
+.exam-history h2 { margin: 0; font-size: 18px; }
+.exam-history-hint { margin: 0 0 14px; color: var(--ink2); font-size: 13px; line-height: 1.7; }
+.exam-history-empty { padding: 18px; color: var(--ink2); font-size: 14px; }
+.exam-history-list { overflow: hidden; padding: 0 18px; }
+.exam-history-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.exam-history-row:last-child { border-bottom: 0; }
+.exam-history-info { min-width: 0; }
+.exam-history-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.exam-history-top b { font-size: 14px; }
+.exam-history-status { padding: 2px 7px; border-radius: 6px; background: var(--brand-soft); color: var(--brand); font-size: 12px; white-space: nowrap; }
+.exam-history-status.done { color: #11703f; background: var(--ok-soft); }
+.exam-history-info time { display: block; margin-top: 4px; font-size: 12px; color: var(--ink2); }
+.exam-history-info p { margin: 6px 0 0; color: var(--ink2); font-size: 13px; }
+.exam-history-info strong { color: var(--ink); font-size: 17px; }
+.exam-history-row .btn { flex: none; min-height: 44px; }
+.exam-history-legacy { flex: none; font-size: 12px; color: var(--ink2); }
+.exam-history-more { display: block; margin: 10px auto 0; }
+@media (max-width: 600px) {
+  .exam-history-list { padding: 0 14px; }
+  .exam-history-row { align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+  .exam-history-info { flex: 1 1 100%; }
+  .exam-history-row .btn { margin-left: auto; }
+}
 
 /* ---------- 统计 ---------- */
 .stat-panel { padding: 22px 24px; margin-bottom: 14px; }

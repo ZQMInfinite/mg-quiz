@@ -173,6 +173,30 @@ test('accounts and concurrent progress sync', async (t) => {
     assert.equal(saved.banks['chapter:马克思主义中国化时代化的历史进程与理论成果'].started, 700);
   });
 
+  await t.test('exam papers survive leaving for another bank, account reload and stale-device sync', async () => {
+    const exam = { examId: 'exam:api-history-first', exam: true, title: '模拟考试 · 80 题 · 100 分',
+      queue: [948, 949, 950], i: 1, ans: { 948: [2] }, judged: {}, started: 1300, opened: 1300, updated: 1301,
+      limit: 1800, instant: false, scoring: 'weighted-v1' };
+    const initial = (await put(first.token, { sess: exam })).data;
+    assert.equal(initial.examSessions[exam.examId].i, 1);
+    const practice = { ...fullBank, title: '全部题目', started: 1400, opened: 1400, updated: 1401 };
+    await put(second.token, { sess: practice });
+    const reopened = await post('login', credentials);
+    let state = (await api('me', { token: reopened.token })).data;
+    assert.equal(state.sess.exam, false);
+    assert.deepEqual(state.examSessions[exam.examId].ans, { 948: [2] });
+    assert.equal(state.examSessions[exam.examId].started, 1300);
+    const submitted = { ...exam, finished: true, finishedAt: 1500, updated: 1500, opened: 1500,
+      judged: { 948: 1 }, rightN: 1, wrongN: 0, blank: 2, usedSec: 1 };
+    state = (await put(first.token, { sess: submitted })).data;
+    assert.equal(state.examSessions[exam.examId].finished, true);
+    state = (await put(second.token, { sess: { ...exam, opened: 1600, updated: 1600 } })).data;
+    assert.equal(state.examSessions[exam.examId].finished, true);
+    assert.equal(state.sess.finished, true);
+    assert.deepEqual(state.examSessions[exam.examId].judged, { 948: 1 });
+    await api('logout', { method: 'POST', token: reopened.token });
+  });
+
   await api('logout', { method: 'POST', token: first.token });
   await api('me', { token: first.token, status: 401 });
   assert.equal((await api('me', { token: second.token })).data.rec[1].a, 4);
