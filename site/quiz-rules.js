@@ -50,21 +50,42 @@
     return '';
   }
 
-  function drawExam(pools, random) {
+  function drawGroups(groups, count, random) {
+    var total = groups.reduce(function (sum, ids) { return sum + ids.length; }, 0);
+    var quotas = groups.map(function (ids) {
+      var fraction = count * ids.length / total;
+      return { ids: ids, slots: Math.floor(fraction), remainder: fraction - Math.floor(fraction) };
+    });
+    var assigned = quotas.reduce(function (sum, quota) { return sum + quota.slots; }, 0);
+    quotas = shuffle(quotas, random).sort(function (a, b) { return b.remainder - a.remainder; });
+    for (var i = 0; i < count - assigned; i++) quotas[i].slots++;
+    return quotas.reduce(function (picked, quota) { return picked.concat(shuffle(quota.ids, random).slice(0, quota.slots)); }, []);
+  }
+
+  function drawExam(pools, random, attempts) {
     var limits = pools.map(function (groups) { return groups.reduce(function (sum, ids) { return sum + ids.length; }, 0); });
     var error = examError(limits);
     if (error) throw new Error(error);
     var picked = [[], [], []];
+    attempts = attempts || {};
     pools.forEach(function (groups, type) {
-      var count = EXAM_COUNTS[type];
-      var quotas = groups.map(function (ids) {
-        var fraction = count * ids.length / limits[type];
-        return { ids: ids, slots: Math.floor(fraction), remainder: fraction - Math.floor(fraction) };
+      var levels = {};
+      groups.forEach(function (ids, chapter) {
+        ids.forEach(function (id) {
+          var count = attempts[id] || 0;
+          if (!levels[count]) levels[count] = groups.map(function () { return []; });
+          levels[count][chapter].push(id);
+        });
       });
-      var assigned = quotas.reduce(function (sum, quota) { return sum + quota.slots; }, 0);
-      quotas = shuffle(quotas, random).sort(function (a, b) { return b.remainder - a.remainder; });
-      for (var i = 0; i < count - assigned; i++) quotas[i].slots++;
-      quotas.forEach(function (quota) { picked[type] = picked[type].concat(shuffle(quota.ids, random).slice(0, quota.slots)); });
+      Object.keys(levels).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (level) {
+        var left = EXAM_COUNTS[type] - picked[type].length;
+        if (!left) return;
+        var tier = levels[level];
+        var total = tier.reduce(function (sum, ids) { return sum + ids.length; }, 0);
+        // Novelty takes precedence over chapter quotas. Within an equal-count
+        // tier, retain the existing chapter distribution and random sampling.
+        picked[type] = picked[type].concat(drawGroups(tier, Math.min(left, total), random));
+      });
     });
     return [1, 2, 0].reduce(function (queue, type) { return queue.concat(shuffle(picked[type], random)); }, []);
   }

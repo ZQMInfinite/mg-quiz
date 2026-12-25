@@ -4,6 +4,7 @@ import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
+import Coverage from '../site/exam-coverage.js';
 
 test('accounts and concurrent progress sync', async (t) => {
   const reserve = createServer().listen(0);
@@ -212,6 +213,38 @@ test('accounts and concurrent progress sync', async (t) => {
       assert.deepEqual(saved.examSessions[examId].judged, exam.judged);
       assert.equal(saved.prefs.examInstant, !instant);
     }
+  });
+
+  await t.test('lifetime exam coverage syncs concurrent answers without depending on the 40-paper history', async () => {
+    const login = { username: 'round_' + Date.now(), password };
+    const examSessions = {};
+    for (let i = 1; i <= 50; i++) {
+      const examId = 'exam:coverage-' + i;
+      examSessions[examId] = { examId, exam: true, queue: [948, 949, 950], ans: { 948: [0] },
+        judged: {}, started: i * 100, opened: i * 100, updated: i * 100 + 1, instant: i % 2 === 0 };
+    }
+    const deviceA = await post('register', { ...login, data: { examSessions } });
+    const deviceB = await post('login', login);
+    assert.equal(Object.keys(deviceA.data.examSessions).length, 40);
+    assert.deepEqual(Coverage.counts(deviceA.data.examAttempts), { 948: 50 });
+    const shared = { examId: 'exam:coverage-shared', exam: true, queue: [948, 949, 950],
+      started: 6000, opened: 6000, updated: 6001, ans: { 948: [1] }, instant: false };
+    await Promise.all([
+      put(deviceA.token, { sess: shared }),
+      put(deviceB.token, { sess: { ...shared, ans: { 949: [0] }, updated: 6002 } }),
+    ]);
+    let saved = (await api('me', { token: deviceA.token })).data;
+    assert.deepEqual(Coverage.counts(saved.examAttempts), { 948: 51, 949: 1 });
+    saved = (await put(deviceB.token, { sess: { ...shared, examId: 'exam:coverage-new', started: 7000, opened: 7000, updated: 7001 } })).data;
+    saved = (await put(deviceA.token, deviceA.data)).data;
+    assert.deepEqual(Coverage.counts(saved.examAttempts), { 948: 52, 949: 1 });
+    saved = (await put(deviceB.token, { sess: examSessions['exam:coverage-1'], rec: { 950: { a: 999 } } })).data;
+    assert.deepEqual(Coverage.counts(saved.examAttempts), { 948: 52, 949: 1 });
+    assert.equal(Object.keys(saved.examSessions).length, 40);
+    const otherAccount = (await api('me', { token: second.token })).data;
+    assert.equal(otherAccount.examAttempts['exam:coverage-1'], undefined);
+    await api('logout', { method: 'POST', token: deviceA.token });
+    await api('logout', { method: 'POST', token: deviceB.token });
   });
 
   await api('logout', { method: 'POST', token: first.token });

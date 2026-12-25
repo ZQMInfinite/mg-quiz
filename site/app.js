@@ -6,6 +6,7 @@
   var Rules = window.MGQuizRules;
   var Special = window.MGSpecial;
   var ExamHistory = window.MGExamHistory;
+  var ExamCoverage = window.MGExamCoverage;
   var SpecialNotes = window.MGSpecialNotes;
   var specialFilter = { scope: 'core', category: 'all', method: 'all' };
   var specialView = 'practice';
@@ -68,13 +69,14 @@
 
   /* ---------------- 存储 ---------------- */
   function defaultStore() {
-    return { rec: {}, notes: {}, sess: null, banks: {}, examSessions: {}, checkin: {}, exams: [], prefs: { instant: true, shuffle: false, examInstant: false } };
+    return { rec: {}, notes: {}, sess: null, banks: {}, examSessions: {}, examAttempts: {}, checkin: {}, exams: [], prefs: { instant: true, shuffle: false, examInstant: false } };
   }
   function validSession(session) {
     return session && Array.isArray(session.queue) && session.queue.length &&
       session.queue.every(function (id) { return Number.isInteger(id) && !!D.q[id]; });
   }
   function restoreSessions(state, local) {
+    state.examAttempts = ExamCoverage.merge(state, local);
     var saved = local ? Practice.mergeBanks(local, state) : Practice.mergeBanks(state);
     state.banks = {};
     Object.keys(saved).forEach(function (key) {
@@ -130,6 +132,7 @@
     savedSession = session;
     var bank = Practice.bankOf(S.sess);
     if (bank) S.banks[bank] = S.sess;
+    S.examAttempts = ExamCoverage.merge(S);
     S.examSessions = ExamHistory.merge(S);
     persist();
     if (window.JG.onSave) window.JG.onSave();
@@ -331,6 +334,7 @@
 
   /* ---------------- 会话 ---------------- */
   function openSession(session) {
+    S.examAttempts = ExamCoverage.merge(S);
     S.examSessions = ExamHistory.merge(S);
     var opened = Math.max(Date.now(), ((S.sess && S.sess.opened) || 0) + 1);
     S.sess = Object.assign({}, session, { opened: opened });
@@ -785,6 +789,21 @@
   }
 
   var examHistoryExpanded = false;
+  function renderExamCoverage(pools) {
+    var attempts = ExamCoverage.counts(S.examAttempts);
+    var h = '<section class="exam-coverage" aria-labelledby="examCoverageTitle"><div class="section-title"><h2 id="examCoverageTitle">模考轮次进度</h2><span>当前所选范围</span></div>';
+    h += '<p class="exam-history-hint">优先抽未做过的题，各题型分别轮换；本轮剩余不足时，从下一轮补足，同次数内随机。</p><div class="exam-coverage-grid">';
+    [1, 2, 0].forEach(function (type) {
+      var ids = [].concat.apply([], pools[type]);
+      var p = ExamCoverage.progress(ids, attempts);
+      h += '<div class="exam-coverage-item" data-exam-type="' + type + '"><b>' + SEC_NAME[type] + '</b><span>第 ' + p.round + ' 轮</span>' +
+        '<strong>' + p.done + ' / ' + p.total + '</strong><small>本轮已做</small>' +
+        '<progress value="' + p.done + '" max="' + (p.total || 1) + '" aria-label="' + SEC_NAME[type] + '第 ' + p.round + ' 轮进度"></progress>' +
+        '<small>覆盖 ' + p.covered + ' 题</small></div>';
+    });
+    return h + '</div><p class="exam-history-hint exam-coverage-help">实际选过答案才计入，答对、答错都算；同一场修改答案只计一次，抽到未答不计入。轮次独立于章节练习、刷全库和最近 40 场历史，登录后随账号同步。已有详细模考记录会计入，仅有分数的旧记录无法还原题目。</p></section>';
+  }
+
   function renderExamHistory() {
     var papers = Object.keys(S.examSessions).map(function (id) { return { id: id, session: S.examSessions[id] }; });
     var rows = papers.map(function (entry) {
@@ -832,7 +851,8 @@
   }
 
   function renderExamSetup() {
-    var limits = examPools().map(questionLimit);
+    var pools = examPools();
+    var limits = pools.map(questionLimit);
     var pool = limits.reduce(function (sum, count) { return sum + count; }, 0);
     var h = '<div class="page-head"><div><h1>模拟考试</h1><p>从离线去重题库抽题 · 单选 → 多选 → 判断</p></div></div>';
     h += renderExamHistory();
@@ -844,6 +864,7 @@
     });
     h += '</div></div>';
 
+    h += renderExamCoverage(pools);
     h += '<div class="field"><label>固定试卷结构<span class="sub">共 80 题，满分 100 分</span></label><div class="exam-structure">';
     [1, 2, 0].forEach(function (type) {
       h += '<div><b>' + SEC_NAME[type] + '题 ' + Rules.EXAM_COUNTS[type] + ' 道</b><span>每题 ' + Rules.EXAM_POINTS[type] + ' 分 · 共 ' + Rules.EXAM_COUNTS[type] * Rules.EXAM_POINTS[type] + ' 分</span><small>当前范围可用 ' + limits[type] + ' 题</small></div>';
@@ -875,7 +896,7 @@
     var pools = examPools();
     var error = examCfg.chs.length ? Rules.examError(pools.map(questionLimit)) : '至少选择一个章节';
     if (error) { toast(error); return; }
-    var picked = Rules.drawExam(pools);
+    var picked = Rules.drawExam(pools, Math.random, ExamCoverage.counts(S.examAttempts));
 
     newSession({
       queue: picked, exam: true, instant: typeof instant === 'boolean' ? instant : S.prefs.examInstant === true, scoring: 'weighted-v1',
@@ -1436,7 +1457,7 @@
       if (next === profile) return;
       var state = readState(next);
       if (!state && !profile) {
-        var hasGuestProgress = S.sess || Object.keys(S.banks).length || Object.keys(S.examSessions).length || Object.keys(S.rec).length || Object.keys(S.notes || {}).length || S.exams.length
+        var hasGuestProgress = S.sess || Object.keys(S.banks).length || Object.keys(S.examSessions).length || Object.keys(S.examAttempts).length || Object.keys(S.rec).length || Object.keys(S.notes || {}).length || S.exams.length
           || Object.keys(S.checkin).length || S.prefs.instant === false || S.prefs.shuffle || S.prefs.examInstant;
         if (hasGuestProgress) state = S;
       }
