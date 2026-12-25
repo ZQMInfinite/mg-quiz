@@ -11,8 +11,6 @@
   var specialFilter = { scope: 'core', category: 'all', method: 'all' };
   var specialView = 'practice';
   var specialNotesFilter = { category: 'all', keyword: '' };
-  var specialNotesExpanded = true;
-  var specialNotesActive = '';
   var SPECIAL_ENTRIES = D.special.entries;
   var SPECIAL_BY_ID = {};
   SPECIAL_ENTRIES.forEach(function (entry) { SPECIAL_BY_ID[entry.qid] = entry; });
@@ -29,7 +27,7 @@
     if (q.s === 0 && !q.o) q.o = ['正确', '错误'];
   });
   var SPECIAL_QUESTION_CONTENT = {};
-  SPECIAL_ENTRIES.forEach(function (entry) { SPECIAL_QUESTION_CONTENT[Number(entry.sourceId.slice(8))] = D.q[entry.qid]; });
+  FULL_IDS.forEach(function (id) { SPECIAL_QUESTION_CONTENT[Number(D.q[id].sourceId.slice(8))] = D.q[id]; });
   var TOTAL = FULL_IDS.length;
   var SEC_NAME = ['判断', '单选', '多选'];
   var SEC_CLASS = ['judge', 'single', 'multi'];
@@ -1052,43 +1050,26 @@
     return '<button type="button" class="' + (extraClass || 'chip') + (active ? ' on' : '') + '" data-act="special-filter" data-field="' + field +
       '" data-value="' + value + '" aria-pressed="' + active + '">' + esc(label) + ' <small>' + count + '</small></button>';
   }
-  function questionsForNote(note) {
-    return SPECIAL_ENTRIES.filter(function (entry) { return note.questions.indexOf(Number(entry.sourceId.slice(8))) >= 0; });
-  }
   function renderSpecialNotesResults() {
     var notes = SpecialNotes.select(specialNotesFilter, SPECIAL_QUESTION_CONTENT);
-    var total = new Set([].concat.apply([], notes.map(function (note) { return note.questions; }))).size;
-    var h = '<div class="section-title special-notes-result-head"><h2>相关题目</h2><span>' + notes.length + ' 组 · ' + total + ' 道题</span>' +
-      '<button class="btn ghost" data-act="notes-expand">' + (specialNotesExpanded ? '收起全部' : '展开全部') + '</button></div>';
-    if (!notes.length) return h + '<div class="empty"><b>没有匹配的题目</b><p>换个关键词，或切换到全部分类。</p></div>';
-    h += '<div class="special-notes-list">';
+    var h = '<div class="section-title special-notes-result-head"><h2>选项考点</h2><span>共 ' + notes.length + ' 项</span></div>';
+    if (!notes.length) return h + '<div class="empty"><b>没有匹配的考点</b><p>换个关键词，或切换到全部分类。</p></div>';
+    h += '<ol class="card special-fact-list">';
     notes.forEach(function (note) {
-      var questions = questionsForNote(note);
-      h += '<details class="card special-note" data-note-id="' + note.id + '"' + (specialNotesExpanded || specialNotesActive === note.id ? ' open' : '') + '><summary>' +
-        '<span class="special-note-top"><b>' + esc(note.title) + '</b><small>' + questions.length + ' 道相关题</small></span></summary><div class="special-note-body">';
-      questions.forEach(function (entry, index) {
-        var q = D.q[entry.qid];
-        h += '<article class="special-related-question" data-related-qid="' + entry.qid + '"><div class="special-related-head"><b>' + (index + 1) + ' · ' + SEC_NAME[q.s] + '</b>' +
-          '<button class="btn ghost" data-act="notes-open-q" data-note-id="' + note.id + '" data-qid="' + entry.qid + '">练习此题</button></div>' +
-          '<p class="special-related-stem">' + esc(q.q) + '</p>' + questionFigures(q, true) + '<ol class="special-related-options">' +
-          q.o.map(function (option, oi) { return '<li><b>' + letter(oi) + '.</b><span>' + esc(option) + '</span></li>'; }).join('') + '</ol>' +
-          '<details class="special-related-answer"><summary>查看答案与解析</summary><p>正确答案：<b>' + ansText(q) + '</b></p>' +
-          '<p>' + esc(explanationOf(q) || '解析暂未加载，请联网刷新。') + '</p></details></article>';
-      });
-      h += '</div></details>';
+      h += '<li data-note-id="' + note.id + '"><p><b>' + esc(note.title) + '：</b>' +
+        note.points.map(function (point) { return esc(point.text); }).join('；') + '。</p></li>';
     });
-    return h + '</div>';
+    return h + '</ol>';
   }
   function renderSpecialNotes() {
-    var h = '<div class="special-notice">按会议、著作和文件分组，直接查看题库中的 <b>' + D.special.total + ' 道相关原题</b>。答案与解析可展开查看，也可以点击“练习此题”作答。</div>';
-    h += '<section class="card special-notes-filters"><div class="chips" role="group" aria-label="相关题目分类">';
+    var h = '<div class="special-notice">只整理会议、著作等名称作为正确选项时对应的考点；仅在题干中提到的名称不收录。</div>';
+    h += '<section class="card special-notes-filters"><div class="chips" role="group" aria-label="选项考点分类">';
     [{ id: 'all', name: '全部分类' }].concat(Special.categories).forEach(function (category) {
       var active = specialNotesFilter.category === category.id;
       var count = SpecialNotes.select({ category: category.id }, SPECIAL_QUESTION_CONTENT).length;
-      h += '<button class="chip' + (active ? ' on' : '') + '" data-act="notes-category" data-value="' + category.id + '" aria-pressed="' + active + '">' + esc(category.name) + ' <small>' + count + ' 组</small></button>';
+      h += '<button class="chip' + (active ? ' on' : '') + '" data-act="notes-category" data-value="' + category.id + '" aria-pressed="' + active + '">' + esc(category.name) + ' <small>' + count + ' 项</small></button>';
     });
-    h += '</div><label class="special-notes-search" for="notesKeyword">搜索会议、著作或题目</label><input id="notesKeyword" class="special-notes-input" type="search" value="' + esc(specialNotesFilter.keyword) + '" placeholder="试试：星星之火、七大、首次提出、市场经济">' +
-      '<p class="special-help">支持分组名称、题干和选项搜索。同一道题可关联多个分组，题数按原题去重统计；这里的筛选与专项刷题分别保留。</p></section>';
+    h += '</div><label class="special-notes-search" for="notesKeyword">搜索名称或考点</label><input id="notesKeyword" class="special-notes-input" type="search" value="' + esc(specialNotesFilter.keyword) + '" placeholder="试试：七大、初级阶段、星星之火"></section>';
     return h + '<div id="specialNotesResults">' + renderSpecialNotesResults() + '</div>';
   }
   function renderSpecial() {
@@ -1099,7 +1080,7 @@
     var done = entries.filter(function (entry) { return S.rec[entry.qid] && S.rec[entry.qid].a; }).length;
     var h = '<div class="page-head"><div><h1>重要会议与文献专项</h1><p>' + D.special.core + ' 道核心考点 · ' + D.special.background + ' 道背景引用 · 全部 ' + D.special.total + ' 题已去重</p></div></div>';
     h += '<div class="special-view-switch" role="group" aria-label="专项内容"><button class="btn' + (specialView === 'practice' ? ' primary' : '') + '" data-act="special-view" data-value="practice" aria-pressed="' + (specialView === 'practice') + '">专项刷题</button>' +
-      '<button class="btn' + (specialView === 'notes' ? ' primary' : '') + '" data-act="special-view" data-value="notes" aria-pressed="' + (specialView === 'notes') + '">相关题目 <small>' + D.special.total + ' 题</small></button></div>';
+      '<button class="btn' + (specialView === 'notes' ? ' primary' : '') + '" data-act="special-view" data-value="notes" aria-pressed="' + (specialView === 'notes') + '">选项考点 <small>' + SpecialNotes.entries.length + ' 项</small></button></div>';
     if (specialView === 'notes') { $('#view-special').innerHTML = h + renderSpecialNotes(); return; }
     h += '<div class="special-notice">先练“哪次会议、哪篇著作”及其主要内容，再用背景引用题巩固理论。同一道题可以属于多类，刷全部时只出现一次。</div>';
     h += '<section class="card special-panel"><div class="field"><label>题目范围</label><div class="chips" role="group" aria-label="题目范围">';
@@ -1295,15 +1276,6 @@
       if (category !== 'all' && !Special.categories.some(function (item) { return item.id === category; })) return;
       specialNotesFilter.category = category;
       renderSpecial();
-    },
-    'notes-expand': function () {
-      specialNotesExpanded = !specialNotesExpanded;
-      specialNotesActive = '';
-      $('#specialNotesResults').innerHTML = renderSpecialNotesResults();
-    },
-    'notes-open-q': function (el) {
-      specialNotesActive = el.getAttribute('data-note-id');
-      actions['special-open'](el);
     },
     'special-open': function (el) {
       var id = Number(el.getAttribute('data-qid'));
