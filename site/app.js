@@ -417,7 +417,6 @@
     h += '<div class="card q-card">';
     h += '<p class="q-stem">' + stemHtml(q, qid) + '</p>';
     h += questionFigures(q, false);
-    if (isSpecialSession(s) && SPECIAL_BY_ID[qid]) h += specialTags(SPECIAL_BY_ID[qid]);
     h += '<div class="opts" data-qid="' + qid + '">';
     Rules.optionOrder(q, s).forEach(function (oi, displayIndex) {
       var cls = 'opt';
@@ -442,11 +441,9 @@
       var explanation = explanationOf(q);
       if (explanation) h += '<div class="qfix"><b>参考解析</b><p>' + esc(explanation) + '</p></div>';
       else h += '<p class="q-source-note">解析暂未加载，请联网刷新。以上答案按导入题库展示。</p>';
-      if (isSpecialSession(s) && SPECIAL_BY_ID[qid]) h += '<p class="q-source-note">关联会议 / 文献：' + esc(SPECIAL_BY_ID[qid].subjects) + '</p>';
     } else {
       h += '<p class="q-hint">' + (instant ? (q.s === 2 ? '多选题：选择所有正确项后点「' + (s.exam ? '提交本题' : '提交') + '」' : '选择后立即判题') : '交卷时统一判分，可以先跳题再回来改') + '</p>';
     }
-    if (!s.exam && q.points && q.points.length) h += '<div class="q-points"><span>知识点</span>' + q.points.map(function (point) { return '<small>' + esc(point) + '</small>'; }).join('') + '</div>';
     h += '</div>';
 
     h += '<div class="practice-bar">';
@@ -1004,7 +1001,7 @@
     D.w.forEach(function (question, index) {
       var note = S.notes && S.notes[question.sourceId];
       h += '<article class="card written-card"><p class="written-chapter">' + esc(D.c[question.c].n) + ' · 原题第 ' + question.sourceIndex + ' 题</p>' +
-        '<h2>' + (index + 1) + '. ' + esc(question.q) + '</h2><div class="q-points">' + question.points.map(function (point) { return '<small>' + esc(point) + '</small>'; }).join('') + '</div>' +
+        '<h2>' + (index + 1) + '. ' + esc(question.q) + '</h2>' +
         '<details class="qfix"><summary>参考解析与论述要点</summary><p>' + esc(explanationOf(question)) + '</p></details>' +
         '<label for="written-' + question.sourceId + '">我的思路与笔记</label><textarea id="written-' + question.sourceId + '" data-written-note="' + question.sourceId + '" maxlength="10000" placeholder="写下概念、论述思路或需要查证的内容">' + esc(note ? note.text : '') + '</textarea>' +
         '<small class="written-save" role="status">' + (note ? '已保存' : '输入后自动保存') + '</small></article>';

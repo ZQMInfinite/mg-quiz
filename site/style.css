@@ -586,9 +586,6 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .written-card textarea { width: 100%; min-height: 130px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; resize: vertical; font: inherit; font-size: 16px; }
 .written-save { color: var(--ink3); font-size: 11px; }
 .q-source-note { color: var(--ink3); font-size: 12px; margin: 14px 0 0; }
-.q-points { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 16px; }
-.q-points > span { color: var(--ink3); font-size: 11px; }
-.q-points small { font-size: 11px; color: var(--ink2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; }
 .chap { min-height: 83px; }
 .chap-body strong { white-space: normal; line-height: 1.6; }
 @media (max-width: 600px) {
