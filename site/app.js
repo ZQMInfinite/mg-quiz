@@ -1045,8 +1045,16 @@
       '<button class="btn ghost" data-act="drill-search" style="font-size:12.5px">用这些题练习</button></div><div style="display:grid;gap:10px">';
     hits.slice(0, 60).forEach(function (qid) {
       var q = D.q[qid];
-      h += '<div class="search-hit" data-act="open-q" data-qid="' + qid + '"><div class="sl">' + mark(q.q, kws) + '</div>' +
-        '<div class="sm">' + esc(chapterName(q)) + ' · ' + SEC_NAME[q.s] + ' · 第 ' + q.n + ' 题 · ' + (q.pool === 'offline' ? '全库题库' : '原章节题库') + (q.f ? ' · 含图' : '') + '</div></div>';
+      h += '<div class="search-hit" data-act="open-q" data-qid="' + qid + '"><div class="sl">' + mark(q.q, kws) + '</div>';
+      if (q.o && q.o.length) {
+        h += '<ol class="search-hit-options" aria-label="题目选项">';
+        q.o.forEach(function (option, index) {
+          var matched = kws.some(function (keyword) { return option.toLowerCase().indexOf(keyword) >= 0; });
+          h += '<li' + (matched ? ' class="search-option-match"' : '') + '><b>' + letter(index) + '.</b><span>' + mark(option, kws) + '</span></li>';
+        });
+        h += '</ol>';
+      }
+      h += '<div class="sm">' + esc(chapterName(q)) + ' · ' + SEC_NAME[q.s] + ' · 第 ' + q.n + ' 题 · ' + (q.pool === 'offline' ? '全库题库' : '原章节题库') + (q.f ? ' · 含图' : '') + '</div></div>';
     });
     h += '</div>';
     box.innerHTML = h;
