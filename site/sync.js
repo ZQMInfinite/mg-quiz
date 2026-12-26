@@ -154,6 +154,39 @@
     schedule(2000);
   };
 
+  app.beforeExam = async () => {
+    if (!account) return;
+    const current = account;
+    if (!navigator.onLine) throw new Error('开考前需要同步模考进度，请联网后重试');
+    if (signingOut) throw new Error('账号正在退出，请稍后重试');
+    clearTimeout(timer);
+    if (request) await request.catch(() => {});
+    if (account !== current || signingOut) throw new Error('账号已变化，请重新开始考试');
+    app.refreshExamProgress();
+    const started = version;
+    setStatus('syncing');
+    const preflight = api('progress', { method: 'PUT', token: current.token, timeout: 20000,
+      body: { data: app.exportState() } });
+    request = preflight;
+    try {
+      const { data } = await preflight;
+      if (account !== current || signingOut) throw new Error('账号已变化，请重新开始考试');
+      app.refreshExamProgress(data);
+      pending = started !== version;
+      retryDelay = 5000;
+      setStatus(pending ? 'syncing' : 'synced');
+    } catch (error) {
+      if (account === current) {
+        setStatus('offline');
+        if (error.status === 401) { setAccount(null); renderAccount(); }
+      }
+      throw new Error(error.status === 401 ? '登录已失效，请重新登录后开考' : '开考前同步失败，请重试；原有试卷和答案已保留');
+    } finally {
+      if (request === preflight) request = null;
+      if (pending) schedule(2000);
+    }
+  };
+
   function openDialog(action) {
     mode = action;
     form.reset();

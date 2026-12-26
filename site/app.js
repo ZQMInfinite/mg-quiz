@@ -763,6 +763,15 @@
     chs: D.fc.map(function (_, ci) { return ci; }),
     minutes: 30
   };
+  var examStarting = false;
+
+  function refreshExamProgress(cloud) {
+    // Another tab may have saved answers since this page was opened. Keep the
+    // current paper intact and merge only the exam ledger and saved papers.
+    var local = readState(profile);
+    S.examAttempts = ExamCoverage.merge(S, local, cloud);
+    S.examSessions = ExamHistory.merge(S, local, cloud);
+  }
 
   function examPools() {
     var pools = SEC_NAME.map(function () {
@@ -785,7 +794,8 @@
     var error = examCfg.chs.length ? Rules.examError(limits) : '至少选择一个章节';
     $('#examSummary').innerHTML = error || ('本次试卷共 <b>80 题 · 100 分</b> · 限时 <b>' + examCfg.minutes + ' 分钟</b><br>先单选、再多选、最后判断；单选和多选选项乱序，判断题固定 A 正确、B 错误。多选全部选对得 2 分，少选、多选、错选均不得分。');
     $('#examSummary').classList.toggle('invalid', Boolean(error));
-    $('#startExam').disabled = Boolean(error);
+    $('#startExam').disabled = Boolean(error) || examStarting;
+    $('#startExam').textContent = examStarting ? '正在同步进度…' : '开始考试';
   }
 
   var examHistoryExpanded = false;
@@ -892,18 +902,35 @@
     updateExamSummary();
   }
 
-  function startExam(instant) {
+  async function startExam(instant) {
+    if (examStarting) return;
     var pools = examPools();
     var error = examCfg.chs.length ? Rules.examError(pools.map(questionLimit)) : '至少选择一个章节';
     if (error) { toast(error); return; }
-    var picked = Rules.drawExam(pools, Math.random, ExamCoverage.counts(S.examAttempts));
-
-    newSession({
-      queue: picked, exam: true, instant: typeof instant === 'boolean' ? instant : S.prefs.examInstant === true, scoring: 'weighted-v1',
-      limit: examCfg.minutes * 60,
-      title: '模拟考试 · 80 题 · 100 分'
-    });
-    go('#/practice');
+    var startRoute = currentRoute;
+    examStarting = true;
+    if ($('#startExam')) updateExamSummary();
+    try {
+      refreshExamProgress();
+      if (window.JG.beforeExam) await window.JG.beforeExam();
+      if (currentRoute !== startRoute) return;
+      refreshExamProgress();
+      pools = examPools();
+      error = examCfg.chs.length ? Rules.examError(pools.map(questionLimit)) : '至少选择一个章节';
+      if (error) { toast(error); return; }
+      var picked = Rules.drawExam(pools, Math.random, ExamCoverage.counts(S.examAttempts));
+      newSession({
+        queue: picked, exam: true, instant: typeof instant === 'boolean' ? instant : S.prefs.examInstant === true, scoring: 'weighted-v1',
+        limit: examCfg.minutes * 60,
+        title: '模拟考试 · 80 题 · 100 分'
+      });
+      go('#/practice');
+    } catch (err) {
+      toast(err.message || '开考前同步失败，请稍后重试');
+    } finally {
+      examStarting = false;
+      if ($('#startExam')) updateExamSummary();
+    }
   }
 
   /* ---------------- 统计 ---------------- */
@@ -1427,6 +1454,8 @@
 
   window.JG = {
     onSave: null,
+    beforeExam: null,
+    refreshExamProgress: refreshExamProgress,
     exportState: function () { return S; },
     importState: function (data) {
       if (!data || JSON.stringify(data) === JSON.stringify(S)) return;
