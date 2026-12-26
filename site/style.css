@@ -515,7 +515,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .exam-summary { background: #f8f9fb; border-radius: 12px; padding: 14px 16px; font-size: 13px; color: var(--ink2); }
 .exam-summary b { color: var(--ink); }
 .exam-summary.invalid { color: var(--bad); }
-.exam-history { margin-bottom: 26px; }
+.exam-history { margin: 26px 0; }
 .exam-coverage { margin-bottom: 26px; }
 .exam-coverage h2 { margin: 0; font-size: 17px; }
 .exam-coverage .section-title { margin-bottom: 8px; }

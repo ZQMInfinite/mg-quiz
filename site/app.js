@@ -855,7 +855,6 @@
     var limits = pools.map(questionLimit);
     var pool = limits.reduce(function (sum, count) { return sum + count; }, 0);
     var h = '<div class="page-head"><div><h1>模拟考试</h1><p>从离线去重题库抽题 · 单选 → 多选 → 判断</p></div></div>';
-    h += renderExamHistory();
     h += '<div class="card setup-card">';
 
     h += '<div class="field"><label>考试范围<span class="sub">可多选，当前题库 ' + pool + ' 题</span></label><div class="chips" id="chChips">';
@@ -887,6 +886,7 @@
     h += '<div class="exam-summary" id="examSummary" aria-live="polite"></div>';
     h += '<div class="btn-row" style="margin-top:20px"><button class="btn primary" id="startExam" data-act="start-exam">开始考试</button></div>';
     h += '</div>';
+    h += renderExamHistory();
 
     $('#view-exam').innerHTML = h;
     updateExamSummary();
