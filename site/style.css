@@ -595,6 +595,35 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   .written-card { padding: 18px; }
 }
 .search-box { position: relative; margin-bottom: 16px; }
+.confusing-selector { padding: 20px; margin-bottom: 18px; }
+.confusing-selector label { display: block; margin-bottom: 10px; font-weight: 600; }
+.confusing-selector select { width: 100%; min-width: 0; min-height: 48px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 16px; color: var(--ink); background: var(--card); }
+.confusing-selector p { color: var(--ink2); font-size: 13px; margin: 10px 0 0; line-height: 1.8; }
+.confusing-content { padding: 24px; }
+.confusing-group-head h2 { margin: 0 0 10px; font-size: 20px; }
+.confusing-group-head p { margin: 0; color: var(--ink2); line-height: 1.8; font-size: 14px; }
+.confusing-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.confusing-actions p { margin: 5px 0 0; font-size: 13px; color: var(--ink2); }
+.confusing-actions .btn { flex: none; min-height: 44px; }
+.confusing-content h3 { font-size: 16px; margin: 18px 0 12px; }
+.confusing-summary-table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.85; }
+.confusing-summary-table th, .confusing-summary-table td { text-align: left; vertical-align: top; padding: 12px 10px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.confusing-summary-table th:first-child { width: 30%; }
+.confusing-summary-table thead { background: var(--brand-soft); }
+.confusing-preview { margin-top: 22px; }
+.confusing-preview summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+.confusing-question-list { padding: 0 18px 0 42px; }
+.confusing-question-list li { padding: 16px 4px; border-bottom: 1px solid var(--line); }
+.confusing-question-list li:last-child { border-bottom: 0; }
+.confusing-question-list span { color: var(--ink2); font-size: 12px; }
+.confusing-question-list p { margin: 5px 0 0; line-height: 1.8; }
+@media (max-width: 600px) {
+  .confusing-content, .confusing-selector { padding: 16px; }
+  .confusing-actions { align-items: flex-start; flex-wrap: wrap; }
+  .confusing-summary-table { font-size: 15px; }
+  .confusing-summary-table th, .confusing-summary-table td { padding: 10px 6px; }
+  .confusing-summary-table th:first-child { width: 32%; }
+}
 .search-box input {
   width: 100%; padding: 13px 16px 13px 44px; border-radius: 12px;
   border: 1px solid var(--line); background: var(--card); font-size: 14.5px;

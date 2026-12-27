@@ -8,6 +8,8 @@
   var ExamHistory = window.MGExamHistory;
   var ExamCoverage = window.MGExamCoverage;
   var SpecialNotes = window.MGSpecialNotes;
+  var Confusing = window.MGConfusing;
+  var confusingGroup = Confusing.groups[0].id;
   var specialFilter = { scope: 'core', category: 'all', method: 'all' };
   var specialView = 'practice';
   var specialNotesFilter = { category: 'all', keyword: '' };
@@ -21,6 +23,7 @@
   var FULL_SHUFFLE_BANK = 'shuffle:' + D.fullSource.version;
   var WRONG_CHAPTERS = D.c.concat(D.fc.slice(D.c.length));
   D.q = D.q.concat(D.f);
+  var CONFUSING_GROUPS = Confusing.groups.map(function (group) { return Confusing.resolveGroup(group.id, D.q); });
   var LS = 'mg_quiz_v1';
   // 判断题在题库里没有选项数组，统一补成两项，前端各处逻辑即可共用
   D.q.forEach(function (q) {
@@ -119,6 +122,8 @@
   var profile = activeProfile();
   var S = readState(profile) || defaultStore();
   specialFilter = Special.filterFromBank(S.sess && S.sess.bank) || specialFilter;
+  var savedConfusing = Confusing.fromBank(S.sess && S.sess.bank);
+  if (savedConfusing) confusingGroup = savedConfusing.id;
   var savedSession = JSON.stringify(S.sess);
   function persist() {
     try { localStorage.setItem(storageKey(profile), JSON.stringify(S)); } catch (e) {}
@@ -177,8 +182,13 @@
 
   function parseHash() {
     var h = (location.hash || '#/home').replace(/^#\/?/, '');
+    if (h.indexOf('confusing/') === 0) {
+      var group = Confusing.groupById(h.slice(10));
+      if (group) confusingGroup = group.id;
+      return 'confusing';
+    }
     if (h.indexOf('practice') === 0) return 'practice';
-    if (['home', 'wrong', 'exam', 'stats', 'search', 'written', 'special'].indexOf(h) >= 0) return h;
+    if (['home', 'wrong', 'exam', 'stats', 'search', 'written', 'special', 'confusing'].indexOf(h) >= 0) return h;
     return 'home';
   }
 
@@ -202,7 +212,7 @@
     $$('.view', $('#main')).forEach(function (v) { v.classList.remove('on'); });
     $('#view-' + r).classList.add('on');
     $$('[data-route]').forEach(function (a) {
-      a.classList.toggle('on', a.getAttribute('data-route') === r);
+      a.classList.toggle('on', a.getAttribute('data-route') === (r === 'confusing' && a.closest('.tabbar') ? 'special' : r));
     });
     clearInterval(timerId); timerId = null;
     if (r === 'home') renderHome();
@@ -213,6 +223,7 @@
     else if (r === 'search') renderSearch();
     else if (r === 'written') renderWritten();
     else if (r === 'special') renderSpecial();
+    else if (r === 'confusing') renderConfusing();
     if (!keepScroll) window.scrollTo(0, 0);
   }
 
@@ -287,6 +298,7 @@
     h += statCard(st.streak + '<em>天</em>', '连续打卡');
     h += '</div>';
     h += '<a class="special-entry card" href="#/special"><div><span class="special-eyebrow">专题题库</span><b>重要会议与文献专项</b><p>6 类内容 · 5 种考法 · ' + D.special.core + ' 道核心考点，另有 ' + D.special.background + ' 道背景引用</p></div><span>进入专项 →</span></a>';
+    h += '<a class="special-entry card" href="#/confusing"><div><span class="special-eyebrow">易混辨析</span><b>易混题专项</b><p>' + CONFUSING_GROUPS.length + ' 组易混考点 · 经济性质、思想发展阶段、经济成分等，附对照总结</p></div><span>进入专项 →</span></a>';
 
     h += '<div class="section-title"><h3>全库练习</h3><span>离线题库去重 · ' + TOTAL + ' 道客观题</span></div><div class="chips bank-entries">';
     h += bankButton('start-all', '', '刷全库', FULL_ALL_BANK, TOTAL);
@@ -370,7 +382,7 @@
     var key = Practice.bankOf({ title: title, bank: bank });
     var saved = S.banks[key];
     var fixedBank = key === FULL_ALL_BANK || key === FULL_SHUFFLE_BANK || Special.isBankKey(key) || /^(chapter|type):/.test(key || '');
-    var sameSearch = (key !== 'search' && !Special.isBankKey(key) && !Practice.examWrongId(key)) || (saved && saved.queue.length === ids.length &&
+    var sameSearch = (key !== 'search' && !Special.isBankKey(key) && !Confusing.fromBank(key) && !Practice.examWrongId(key)) || (saved && saved.queue.length === ids.length &&
       ids.every(function (id) { return saved.queue.includes(id); }));
     if (saved && sameSearch && (!saved.finished || fixedBank)) {
       openSession(saved);
@@ -676,7 +688,7 @@
     h += '<div class="result-grid"><div><b>' + right + '</b><span>答对</span></div><div><b>' + (s.wrongN || 0) + '</b><span>答错</span></div><div><b>' + (s.blank || 0) + '</b><span>未作答</span></div></div>';
     h += '<div class="btn-row" style="justify-content:center;margin-top:20px"><button class="btn primary" data-act="again">' + (s.exam ? '再考一次' : '重做这套') + '</button>' +
       (s.exam ? examWrongButton(s) : '') + '<button class="btn" data-act="go-wrong">去错题本</button><button class="btn ghost" data-act="exit">' +
-      (s.exam || isExamWrongSession(s) ? '返回模考' : isSpecialSession(s) ? '返回专项' : '回首页') + '</button></div></div>';
+      (s.exam || isExamWrongSession(s) ? '返回模考' : Confusing.fromBank(s.bank) ? '返回易混专项' : isSpecialSession(s) ? '返回专项' : '回首页') + '</button></div></div>';
 
     var review = Rules.reviewItems(s, reviewFilter);
     h += '<div class="section-title" style="margin-top:26px"><h3>逐题回顾</h3><span>' + review.length + ' / ' + total + ' 题</span></div>';
@@ -1150,6 +1162,7 @@
     var h = '<div class="page-head"><div><h1>重要会议与文献专项</h1><p>' + D.special.core + ' 道核心考点 · ' + D.special.background + ' 道背景引用 · 全部 ' + D.special.total + ' 题已去重</p></div></div>';
     h += '<div class="special-view-switch" role="group" aria-label="专项内容"><button class="btn' + (specialView === 'practice' ? ' primary' : '') + '" data-act="special-view" data-value="practice" aria-pressed="' + (specialView === 'practice') + '">专项刷题</button>' +
       '<button class="btn' + (specialView === 'notes' ? ' primary' : '') + '" data-act="special-view" data-value="notes" aria-pressed="' + (specialView === 'notes') + '">选项考点 <small>' + SpecialNotes.entries.length + ' 项</small></button></div>';
+    h += '<p><a class="btn" href="#/confusing">易混题专项</a></p>';
     if (specialView === 'notes') { $('#view-special').innerHTML = h + renderSpecialNotes(); return; }
     h += '<div class="special-notice">先练“哪次会议、哪篇著作”及其主要内容，再用背景引用题巩固理论。同一道题可以属于多类，刷全部时只出现一次。</div>';
     h += '<section class="card special-panel"><div class="field"><label>题目范围</label><div class="chips" role="group" aria-label="题目范围">';
@@ -1184,6 +1197,42 @@
     } else h += '<div class="empty"><b>当前组合没有题目</b><p>可以切换类别、考法或题目范围。</p></div>';
     $('#view-special').innerHTML = h;
   }
+  function renderConfusing() {
+    var group = CONFUSING_GROUPS.find(function (item) { return item.id === confusingGroup; }) || CONFUSING_GROUPS[0];
+    confusingGroup = group.id;
+    var saved = S.banks[Confusing.bankKey(group.id)];
+    var same = saved && saved.queue.length === group.qids.length && group.qids.every(function (id) { return saved.queue.includes(id); });
+    var answered = same ? group.qids.filter(function (id) { return (saved.ans[id] || []).length; }).length : 0;
+    var h = '<div class="page-head"><div><h1>易混题专项</h1><p>相近选项一起记，相似问法放在一起练</p></div><a class="btn ghost" href="#/special">会议与文献专项</a></div>';
+    h += '<section class="card confusing-selector"><label for="confusingGroup">选择题组</label><select id="confusingGroup">';
+    CONFUSING_GROUPS.forEach(function (item, index) {
+      h += '<option value="' + item.id + '"' + (item.id === group.id ? ' selected' : '') + '>' +
+        (index + 1) + '. ' + esc(item.title) + '（' + item.qids.length + ' 题）</option>';
+    });
+    h += '</select><p>共 ' + CONFUSING_GROUPS.length + ' 组，每组分别保存练习进度。原题、答案和解析沿用现有题库。</p></section>';
+    h += '<section class="card confusing-content"><div class="confusing-group-head"><h2>' + esc(group.title) + '</h2><p>' + esc(group.description) + '</p></div>';
+    h += '<div class="confusing-actions"><div><b>本组 ' + group.qids.length + ' 题</b><p>已答 ' + answered + ' / ' + group.qids.length + ' 题' +
+      (same ? saved.finished ? ' · 上一轮已完成' : ' · 续做第 ' + (saved.i + 1) + ' 题' : '') + '</p></div>' +
+      '<button class="btn primary" data-act="confusing-start" data-group-id="' + group.id + '">' +
+      (same ? saved.finished ? '再刷一轮' : '继续本组练习' : '开始本组练习') + '</button></div>';
+    h += '<h3>易混对照</h3><table class="confusing-summary-table"><thead><tr><th scope="col">考点</th><th scope="col">对应内容</th></tr></thead><tbody>';
+    group.points.forEach(function (point) {
+      h += '<tr><th scope="row">' + esc(point.label) + '</th><td>' + esc(point.text) + '</td></tr>';
+    });
+    h += '</tbody></table></section><details class="confusing-preview"><summary>查看本组题目（' + group.qids.length + ' 题）</summary><ol class="card confusing-question-list">';
+    group.qids.forEach(function (id) {
+      var question = D.q[id];
+      h += '<li><span>' + SEC_NAME[question.s] + '</span><p>' + esc(question.q) + '</p></li>';
+    });
+    h += '</ol></details>';
+    $('#view-confusing').innerHTML = h;
+  }
+  function startConfusing(id) {
+    var group = CONFUSING_GROUPS.find(function (item) { return item.id === id; });
+    if (!group) return;
+    confusingGroup = id;
+    startPractice(group.qids.slice(), '易混专项 · ' + group.title, Confusing.bankKey(id));
+  }
   function startSpecial() {
     var entries = Special.select(SPECIAL_ENTRIES, specialFilter);
     if (!entries.length) return;
@@ -1203,7 +1252,9 @@
       closeSheet();
       var special = isSpecialSession(S.sess);
       if (special) specialFilter = Special.filterFromBank(S.sess.bank) || specialFilter;
-      go(S.sess && (S.sess.exam || isExamWrongSession(S.sess)) ? '#/exam' : special ? '#/special' : '#/home');
+      var confusing = Confusing.fromBank(S.sess && S.sess.bank);
+      if (confusing) confusingGroup = confusing.id;
+      go(S.sess && (S.sess.exam || isExamWrongSession(S.sess)) ? '#/exam' : confusing ? '#/confusing' : special ? '#/special' : '#/home');
     },
     'prev': function () { gotoQ(S.sess.i - 1); },
     'next': function () { gotoQ(S.sess.i + 1); },
@@ -1374,6 +1425,7 @@
     },
     'toggle-exam-history': function () { examHistoryExpanded = !examHistoryExpanded; renderExamSetup(); },
     'redo-exam-wrong': function (el) { startExamWrong(el.getAttribute('data-exam-id')); },
+    'confusing-start': function (el) { startConfusing(el.getAttribute('data-group-id')); },
     'open-exam': function (el) {
       var paper = S.examSessions[el.getAttribute('data-exam-id')];
       if (!validSession(paper)) { toast('这份试卷暂时无法打开'); return; }
@@ -1425,6 +1477,13 @@
       searchKW = ev.target.value;
       runSearch();
     }
+  });
+
+  document.addEventListener('change', function (ev) {
+    if (ev.target.id !== 'confusingGroup' || !Confusing.groupById(ev.target.value)) return;
+    confusingGroup = ev.target.value;
+    go('#/confusing/' + confusingGroup);
+    $('#confusingGroup').focus();
   });
 
   // 即时判题开关

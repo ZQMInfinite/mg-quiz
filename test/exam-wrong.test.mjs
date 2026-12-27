@@ -11,6 +11,7 @@ const Coverage = require('../site/exam-coverage');
 const Rules = require('../site/quiz-rules');
 const Special = require('../site/special-bank');
 const SpecialNotes = require('../site/special-notes');
+const Confusing = require('../site/confusing-bank');
 const { sanitize, mergeState } = require('../lib/state');
 const source = fs.readFileSync(new URL('../site/app.js', import.meta.url), 'utf8');
 const dataContext = { window: {} };
@@ -75,7 +76,7 @@ function harness(state, storage = new Map()) {
   const location = { hash: '#/exam', replace(hash) { this.hash = hash; } };
   const context = {
     window: { QB: plain(data), JGPractice: Practice, MGQuizRules: Rules, MGSpecial: Special,
-      MGExamHistory: History, MGExamCoverage: Coverage, MGSpecialNotes: SpecialNotes,
+      MGExamHistory: History, MGExamCoverage: Coverage, MGSpecialNotes: SpecialNotes, MGConfusing: Confusing,
       addEventListener() {}, scrollTo() {} },
     document: { querySelector: getNode, querySelectorAll: () => [], addEventListener(type, callback) {
       if (!listeners.has(type)) listeners.set(type, []);
@@ -88,7 +89,7 @@ function harness(state, storage = new Map()) {
   const click = target => listeners.get('click').forEach(callback => callback({ target, preventDefault() {} }));
   return {
     app: context.window.JG, storage, html: selector => getNode(selector).innerHTML,
-    action(action, id) { const target = { getAttribute: key => key === 'data-act' ? action : key === 'data-exam-id' ? id : null,
+    action(action, id) { const target = { getAttribute: key => key === 'data-act' ? action : key === 'data-exam-id' || key === 'data-group-id' ? id : null,
       closest: selector => selector === '[data-act]' ? target : null }; click(target); },
     option(index) { const target = { getAttribute: key => key === 'data-opt' ? String(index) : null,
       classList: { contains: () => false }, closest: selector => selector === '.opt' ? target : null }; click(target); },
@@ -133,4 +134,22 @@ test('history and results start a clean paper-specific retry, resume it after re
   assert.deepEqual(s.examSessions, original.examSessions);
   assert.deepEqual(s.exams, original.exams);
   assert.deepEqual(s.examAttempts, original.examAttempts);
+});
+
+test('confusing practice opens only its selected group, hides comparison hints, and resumes its position independently', () => {
+  const h = harness({});
+  h.action('confusing-start', 'economic-nature');
+  assert.equal(h.state().sess.queue.length, 6);
+  assert.equal(h.state().sess.bank, 'confusing:v1:economic-nature');
+  assert.ok(!h.html('#view-practice').includes('confusing-summary-table'));
+  assert.ok(!h.html('#view-practice').includes('q-points'));
+  h.option(2); h.action('next'); h.action('exit');
+  assert.match(h.html('#view-confusing'), /经济性质辨析/);
+  assert.match(h.html('#view-confusing'), /继续本组练习/);
+  h.action('confusing-start', 'mao-development');
+  assert.equal(h.state().sess.queue.length, 14);
+  const reloaded = harness(null, h.storage);
+  reloaded.action('confusing-start', 'economic-nature');
+  assert.equal(reloaded.state().sess.i, 1);
+  assert.equal(Object.keys(reloaded.state().sess.ans).length, 1);
 });
