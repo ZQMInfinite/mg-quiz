@@ -45,7 +45,15 @@
     return summary.title === paper.title && summary.total === paper.queue.length &&
       summary.right === paper.rightN && Math.abs(summary.ts - submitted) < 2000;
   }
-  var api = { MAX: MAX, idOf: idOf, merge: merge, latest: latest, resolveActive: resolveActive, coversSummary: coversSummary };
+  function wrongIds(paper) {
+    if (!idOf(paper) || !paper.finished) return [];
+    return Array.from(new Set(paper.queue.filter(function (id) {
+      return paper.ans && Array.isArray(paper.ans[id]) && paper.ans[id].length > 0 &&
+        paper.judged && paper.judged[id] === 0;
+    })));
+  }
+  var api = { MAX: MAX, idOf: idOf, merge: merge, latest: latest, resolveActive: resolveActive,
+    coversSummary: coversSummary, wrongIds: wrongIds };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else window.MGExamHistory = api;
 })();

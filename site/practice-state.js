@@ -22,9 +22,17 @@
     bankKeys.add('wrong:' + chapter);
   });
 
+  function examWrongId(bank) {
+    return typeof bank === 'string' && /^exam-wrong:(exam|legacy):[A-Za-z0-9:_-]{1,90}$/.test(bank) ? bank.slice(11) : null;
+  }
+  function examWrongBank(id) {
+    var key = 'exam-wrong:' + id;
+    return examWrongId(key) ? key : null;
+  }
+
   function bankOf(session) {
     if (!session || session.exam) return null;
-    if (bankKeys.has(session.bank) || Special.isBankKey(session.bank)) return session.bank;
+    if (bankKeys.has(session.bank) || Special.isBankKey(session.bank) || examWrongId(session.bank)) return session.bank;
     if (Object.prototype.hasOwnProperty.call(titles, session.title)) return titles[session.title];
     // 旧版本只保存了练习标题，靠它找回还能识别的那一轮。
     var parts = String(session.title || '').split(' · ');
@@ -47,7 +55,7 @@
     states.forEach(function (state) {
       Object.keys(state.banks || {}).forEach(function (key) {
         var session = state.banks[key];
-        if ((bankKeys.has(key) || Special.isBankKey(key)) && bankOf(session) === key) banks[key] = latest(banks[key], session);
+        if ((bankKeys.has(key) || Special.isBankKey(key) || examWrongId(key)) && bankOf(session) === key) banks[key] = latest(banks[key], session);
       });
       var key = bankOf(state.sess);
       if (key) banks[key] = latest(banks[key], state.sess);
@@ -62,7 +70,8 @@
     return Object.assign({}, saved, { opened: active.opened });
   }
 
-  var practice = { bankOf: bankOf, latest: latest, mergeBanks: mergeBanks, resolveActive: resolveActive };
+  var practice = { bankOf: bankOf, latest: latest, mergeBanks: mergeBanks, resolveActive: resolveActive,
+    examWrongId: examWrongId, examWrongBank: examWrongBank };
   if (typeof module === 'object' && module.exports) module.exports = practice;
   else window.JGPractice = practice;
 })();

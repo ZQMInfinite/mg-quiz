@@ -370,7 +370,7 @@
     var key = Practice.bankOf({ title: title, bank: bank });
     var saved = S.banks[key];
     var fixedBank = key === FULL_ALL_BANK || key === FULL_SHUFFLE_BANK || Special.isBankKey(key) || /^(chapter|type):/.test(key || '');
-    var sameSearch = (key !== 'search' && !Special.isBankKey(key)) || (saved && saved.queue.length === ids.length &&
+    var sameSearch = (key !== 'search' && !Special.isBankKey(key) && !Practice.examWrongId(key)) || (saved && saved.queue.length === ids.length &&
       ids.every(function (id) { return saved.queue.includes(id); }));
     if (saved && sameSearch && (!saved.finished || fixedBank)) {
       openSession(saved);
@@ -382,6 +382,31 @@
     if (key === FULL_SHUFFLE_BANK || S.prefs.shuffle) queue = shuffle(ids.slice());
     newSession({ queue: queue, title: title, bank: key, instant: S.prefs.instant });
     go('#/practice');
+  }
+
+  function isExamWrongSession(session) {
+    return !!(session && Practice.examWrongId(session.bank));
+  }
+  function examDateText(started) {
+    var date = new Date(started);
+    return date.getFullYear() + '年' + (date.getMonth() + 1) + '月' + date.getDate() + '日 ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+  function examWrongButton(paper) {
+    var ids = ExamHistory.wrongIds(paper);
+    if (!ids.length) return '';
+    var id = ExamHistory.idOf(paper);
+    var saved = S.banks[Practice.examWrongBank(id)];
+    var continuing = saved && !saved.finished && saved.queue.length === ids.length && ids.every(function (qid) { return saved.queue.includes(qid); });
+    return '<button class="btn" data-act="redo-exam-wrong" data-exam-id="' + esc(id) + '">' +
+      (continuing ? '继续刷本场错题' : '重刷本场错题') + '（' + ids.length + '）</button>';
+  }
+  function startExamWrong(id) {
+    S.examSessions = ExamHistory.merge(S);
+    var paper = S.examSessions[id];
+    if (!validSession(paper) || !paper.finished) { toast('请先完成并提交这场模考'); return; }
+    var ids = ExamHistory.wrongIds(paper);
+    if (!ids.length) { toast('这场模考没有已作答的错题'); return; }
+    startPractice(ids, '模考错题 · ' + examDateText(paper.started), Practice.examWrongBank(id));
   }
 
   /* ---------------- 练习页 ---------------- */
@@ -649,7 +674,9 @@
     h += '<div class="result-sub">' + esc(s.title) + ' · 用时 ' + fmtTime(s.usedSec || 0) + '</div>';
     if (s.exam && s.scoring === 'weighted-v1') h += '<p class="q-source-note">满分 ' + result.maxScore + ' 分 · 单选、判断每题 1 分，多选每题 2 分，全部选对得分</p>';
     h += '<div class="result-grid"><div><b>' + right + '</b><span>答对</span></div><div><b>' + (s.wrongN || 0) + '</b><span>答错</span></div><div><b>' + (s.blank || 0) + '</b><span>未作答</span></div></div>';
-    h += '<div class="btn-row" style="justify-content:center;margin-top:20px"><button class="btn primary" data-act="again">' + (s.exam ? '再考一次' : '重做这套') + '</button><button class="btn" data-act="go-wrong">去错题本</button><button class="btn ghost" data-act="exit">' + (s.exam ? '返回模考' : isSpecialSession(s) ? '返回专项' : '回首页') + '</button></div></div>';
+    h += '<div class="btn-row" style="justify-content:center;margin-top:20px"><button class="btn primary" data-act="again">' + (s.exam ? '再考一次' : '重做这套') + '</button>' +
+      (s.exam ? examWrongButton(s) : '') + '<button class="btn" data-act="go-wrong">去错题本</button><button class="btn ghost" data-act="exit">' +
+      (s.exam || isExamWrongSession(s) ? '返回模考' : isSpecialSession(s) ? '返回专项' : '回首页') + '</button></div></div>';
 
     var review = Rules.reviewItems(s, reviewFilter);
     h += '<div class="section-title" style="margin-top:26px"><h3>逐题回顾</h3><span>' + review.length + ' / ' + total + ' 题</span></div>';
@@ -824,14 +851,13 @@
     rows.sort(function (a, b) { return b.ts - a.ts; });
     rows = rows.slice(0, ExamHistory.MAX);
     var h = '<section class="exam-history" aria-labelledby="examHistoryTitle"><div class="section-title"><h2 id="examHistoryTitle">模考历史</h2><span>' + rows.length + ' 场</span></div>';
-    h += '<p class="exam-history-hint">自动保存最近 40 场试卷，切换练习后可在这里继续或复盘。离开页面不会暂停考试计时。</p>';
+    h += '<p class="exam-history-hint">自动保存最近 40 场试卷，可继续考试、查看复盘或单独重刷每场错题。错题重刷进度分别保存。离开页面不会暂停考试计时。</p>';
     if (!rows.length) return h + '<div class="card exam-history-empty">还没有模考记录，开始考试后会自动保存。</div></section>';
     h += '<div class="card exam-history-list">';
     (examHistoryExpanded ? rows : rows.slice(0, 6)).forEach(function (row) {
       var s = row.session;
       var e = row.summary;
-      var date = new Date(row.ts);
-      var dateText = date.getFullYear() + '年' + (date.getMonth() + 1) + '月' + date.getDate() + '日 ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+      var dateText = examDateText(row.ts);
       var finished = !s || s.finished;
       var expired = s && !s.finished && s.limit && Date.now() >= s.started + s.limit * 1000;
       var status = !s ? '早期成绩' : s.finished ? '已交卷' : expired ? '已到时' : '未完成';
@@ -846,8 +872,8 @@
         h += '<p>已答 ' + answered + '/' + s.queue.length + ' 题 · 续做第 ' + (s.i + 1) + ' 题' + (s.limit ? ' · 限时 ' + Math.round(s.limit / 60) + ' 分钟' : '') + '</p>';
       }
       h += '</div>';
-      if (s) h += '<button class="btn ' + (finished ? '' : 'primary') + '" data-act="open-exam" data-exam-id="' + esc(row.id) + '">' +
-        (finished ? '查看试卷' : expired ? '查看并交卷' : '继续考试') + '</button>';
+      if (s) h += '<div class="exam-history-actions"><button class="btn ' + (finished ? '' : 'primary') + '" data-act="open-exam" data-exam-id="' + esc(row.id) + '">' +
+        (finished ? '查看试卷' : expired ? '查看并交卷' : '继续考试') + '</button>' + examWrongButton(s) + '</div>';
       else h += '<span class="exam-history-legacy">仅保留成绩</span>';
       h += '</article>';
     });
@@ -1177,7 +1203,7 @@
       closeSheet();
       var special = isSpecialSession(S.sess);
       if (special) specialFilter = Special.filterFromBank(S.sess.bank) || specialFilter;
-      go(S.sess && S.sess.exam ? '#/exam' : special ? '#/special' : '#/home');
+      go(S.sess && (S.sess.exam || isExamWrongSession(S.sess)) ? '#/exam' : special ? '#/special' : '#/home');
     },
     'prev': function () { gotoQ(S.sess.i - 1); },
     'next': function () { gotoQ(S.sess.i + 1); },
@@ -1347,6 +1373,7 @@
       renderResult();
     },
     'toggle-exam-history': function () { examHistoryExpanded = !examHistoryExpanded; renderExamSetup(); },
+    'redo-exam-wrong': function (el) { startExamWrong(el.getAttribute('data-exam-id')); },
     'open-exam': function (el) {
       var paper = S.examSessions[el.getAttribute('data-exam-id')];
       if (!validSession(paper)) { toast('这份试卷暂时无法打开'); return; }
