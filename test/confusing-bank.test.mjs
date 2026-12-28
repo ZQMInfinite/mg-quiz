@@ -18,7 +18,7 @@ const bySource = new Map(questions.map(q => [String(q.sourceId), q]));
 test('every confusing group references existing unique questions and verifies each comparison against its source answer', () => {
   const before = JSON.stringify(questions);
   const ids = new Set();
-  assert.equal(Confusing.groups.length, 11);
+  assert.equal(Confusing.groups.length, 21);
   for (const group of Confusing.groups) {
     assert.ok(!ids.has(group.id)); ids.add(group.id);
     const resolved = Confusing.resolveGroup(group.id, questions);
@@ -26,7 +26,7 @@ test('every confusing group references existing unique questions and verifies ea
     assert.equal(resolved.points.length, group.points.length);
     assert.equal(new Set(group.questions).size, group.questions.length);
     assert.equal(new Set(resolved.qids).size, group.questions.length);
-    assert.ok(group.questions.length >= 5);
+    assert.ok(group.questions.length >= 2);
     for (const point of group.points) {
       assert.ok(point.label && point.text.length >= 5 && point.sources.length);
       for (const [source, answer] of point.sources) {
@@ -38,6 +38,32 @@ test('every confusing group references existing unique questions and verifies ea
   }
   assert.equal(JSON.stringify(questions), before);
   assert.equal(data.q.length, 948); assert.equal(data.f.length, 765); assert.equal(data.w.length, 7);
+});
+
+test('different stems with the same or overlapping options are compared by the answer content, including both screenshot questions', () => {
+  const pairs = [
+    ['party-building', 117, 91], ['development-meanings', 69, 177],
+    ['development-meanings', 69, 125], ['development-theme-line', 29, 197],
+    ['development-foundation', 233, 292], ['three-step-strategy', 35, 156],
+    ['congress-landmarks', 24, 251], ['theory-landmarks', 82, 111],
+    ['revolutionary-meetings', 63, 72], ['early-writings', 58, 105],
+    ['early-writings', 265, 315], ['soul-roles', 7, 23]
+  ];
+  const normalize = value => value.replace(/[\s，。、“”‘’：:；;（）()《》,.!?！？·]/g, '');
+  for (const [id, first, second] of pairs) {
+    const group = Confusing.groupById(id);
+    assert.ok(group.questions.includes(first) && group.questions.includes(second), id);
+    const a = bySource.get('offline:' + first), b = bySource.get('offline:' + second);
+    assert.notEqual(a.q, b.q);
+    const options = new Set(a.o.map(normalize));
+    assert.ok(b.o.map(normalize).filter(option => options.has(option)).length >= 3, id);
+  }
+  const party = Confusing.resolveGroup('party-building', questions);
+  const answers = party.qids.slice(0, 2).map(id => { const q = questions[id]; return q.o[q.a.charCodeAt(0) - 65]; });
+  assert.deepEqual(answers, ['先进性', '执政能力建设']);
+  assert.equal(party.points.find(p => p.label === '党执政后的一项根本建设').text, '执政能力建设。');
+  assert.match(party.points.find(p => /永恒课题/.test(p.label)).text, /^先进性。/);
+  assert.match(party.points.find(p => /主线/.test(p.label)).text, /执政能力建设、先进性和纯洁性/);
 });
 
 test('the requested option family, development-stage variants and two economic transition directions stay separate and complete', () => {

@@ -153,3 +153,21 @@ test('confusing practice opens only its selected group, hides comparison hints, 
   assert.equal(reloaded.state().sess.i, 1);
   assert.equal(Object.keys(reloaded.state().sess.ans).length, 1);
 });
+
+test('the screenshot option family has its own comparison page and practice with no answer hints', () => {
+  const h = harness({});
+  h.action('confusing-start', 'party-building');
+  const ids = [91, 117, 176].map(n => data.q.length + data.f.findIndex(q => q.sourceId === 'offline:' + n));
+  assert.deepEqual(h.state().sess.queue, ids);
+  assert.equal(h.state().sess.bank, 'confusing:v1:party-building');
+  assert.match(h.html('#view-practice'), /马克思主义政党自身建设的根本任务和永恒课题/);
+  assert.doesNotMatch(h.html('#view-practice'), /confusing-summary-table|q-points|本题在/);
+  h.option(0); h.action('next'); h.action('exit');
+  assert.match(h.html('#view-confusing'), /党执政后的一项根本建设/);
+  assert.match(h.html('#view-confusing'), /执政能力建设。/);
+  assert.match(h.html('#view-confusing'), /本题在/);
+  const reloaded = harness(null, h.storage);
+  reloaded.action('confusing-start', 'party-building');
+  assert.equal(reloaded.state().sess.i, 1);
+  assert.deepEqual(reloaded.state().sess.ans, { [ids[0]]: [0] });
+});
